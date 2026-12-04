@@ -13,6 +13,7 @@ A Figma plugin that sends store screenshots designed in Figma to Simple ASO as *
 |---|---|
 | `src/code.ts` | Entry point. Opens the plugin window on the hosted `/figma-plugin` page and wires up `sandbox.ts` |
 | `src/sandbox.ts` | Answers the page's requests: token storage, selection, PNG export, tags, opening the approval page |
+| `src/tags.ts` | A frame's hidden slot tags, one per app |
 | `src/scaffold.ts` | Generate, Add missing languages, Copy to all languages: the Simple ASO page and its language sections |
 | `src/protocol.ts` | The message types. **A copy of the backend's `src/lib/figmaProtocol.ts`**: `npm run check:protocol` compares them |
 | `scripts/build.mjs` | Bundles `dist/code.js` and writes `manifest.json` |

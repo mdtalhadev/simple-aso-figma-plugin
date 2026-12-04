@@ -48,7 +48,7 @@ const gen = (sections = [{ locale: 'de-DE', slots: [0, 1] }, { locale: 'en-US', 
   sc.generate({ pageName: 'Simple ASO · Acme', appIds: APPS, baseLocale: 'en-US', slots: [PHONE, FG, IPHONE], sections }, 7);
 const page = () => root.children.find((p) => p.getSharedPluginData(TAG_NAMESPACE, 'page'))!;
 const frames = (locale: string) => page().children.find((s) => s.name === locale)!.children;
-const tag = (n: Node) => JSON.parse(n.getSharedPluginData(TAG_NAMESPACE, TAG_KEY));
+const tag = (n: Node) => JSON.parse(n.getSharedPluginData(TAG_NAMESPACE, TAG_KEY))[0];
 
 describe('generate', () => {
   it('builds one page, base language first, sized, named and tagged frames, only the slots each language has', async () => {

@@ -2,7 +2,7 @@
 
 The current state of the Figma plugin build. Update it at the end of every step. "Backend" means the repo `../uploading_to google_asc`.
 
-**Next action:** the owner tries steps 6 to 8 in the Figma desktop app (see "Step 8 details"), then spec step 9 in **both** repos: Sync with skip-unchanged. Sync uses `findTagged` (already built), hashes the bytes after `prepareImage` (the server's `sha256` is of the stored bytes) and compares them with `sha256` from `GET /apps/:appId/images`. Decide whether a frame may carry more than one tag (see the 2026-12-05 decision).
+**Next action:** the owner tries steps 6 to 9 in the Figma desktop app (see "Step 9 details"). Then step 10 (plugin repo): the Community listing and review submission. Step 10 needs the production web app domain (`WEB_ORIGIN`), a real plugin id from Figma (`PLUGIN_ID`), the listing text and screenshots, and 2FA on the publisher account.
 
 **Supabase needs two migrations from branch `feat/plugin-auth`:** `20261204000000_plugin_tokens.sql` and `20261205000000_staged_images.sql`. The second needs Postgres 15 or later.
 
@@ -18,8 +18,8 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ✅ Built 2026-12-04, not yet tried in Figma | branch `feat/step6-plugin` (this repo), commit `fb65f8c`. Not pushed |
 | 7 | both | Quick send end to end | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-quick-send` (from `feat/plugin-auth`), commit `7a0d79f`; plugin branch `feat/step7-quick-send` (from `feat/step6-plugin`). Not pushed |
 | 8 | both | Generate, Copy to all languages, Add missing languages | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-generate` (from `feat/plugin-quick-send`); plugin branch `feat/step8-generate` (from `feat/step7-quick-send`). Not pushed |
-| 9 | both | Sync with skip-unchanged | ⏳ Next | |
-| 10 | plugin | Community listing, review submission | ⏳ | |
+| 9 | both | Sync with skip-unchanged | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-sync` (from `feat/plugin-generate`); plugin branch `feat/step9-sync` (from `feat/step8-generate`). Not pushed |
+| 10 | plugin | Community listing, review submission | ⏳ Next | |
 
 ## Decisions (these override the spec)
 
@@ -39,12 +39,14 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-05 | Quick send takes its store from the apps picked (iOS, Android or both), not a separate store switch | The app picker already holds one iOS and one Android app at most |
 | 2026-12-05 | A frame's tag counts only for the app it names. A tag or name for another language makes the frame red, not re-labelled | Sending German frames as English drafts by mistake is worse than a red line |
 | 2026-12-05 | Order can be changed by dragging, or with ‹ › buttons for keyboard users | The spec only says dragging |
-| 2026-12-05 | "Remember these" doesn't tag a frame that went to both stores | A tag holds one app. Sync (step 9) may need a list of tags, which means a protocol change |
+| 2026-12-05 | ~~"Remember these" doesn't tag a frame that went to both stores~~ Replaced in step 9: a frame keeps **one tag per app** (protocol 3, a JSON array) | Sync can then re-send a frame to both stores |
 | 2026-12-05 | Generate makes frames at the store's **exact pixel size**, not at 1/3 or 1/2 for a 3x or 2x export | A 360×640 frame is also a valid Play size at 1x, so Quick send and Sync would upload it small |
 | 2026-12-05 | One Simple ASO page per set of apps. Generate refuses a second page; you delete the page to start over | The page is found by shared plugin data, whatever it's called |
 | 2026-12-05 | iPad isn't ticked by default | The API doesn't say whether the app supports iPad |
 | 2026-12-05 | Copy to all languages runs a dry run first, then offers "Replace all", "Only fill the empty ones" or Cancel | The spec says to ask before overwriting |
 | 2026-12-05 | Protocol version 2 | New requests: `scaffold`, `generate`, `addLanguages`, `copyToAll` |
+| 2026-12-05 | Sync works on demand (a "Check for changes" button) and only for the ticked languages. Every changed slot is ticked, and you can untick some before uploading | Exporting and hashing a large file takes time, so it shouldn't run on every open |
+| 2026-12-05 | A slot counts as unchanged only when the hashes match **in order** | A reordered slot is a different listing |
 | 2026-12-04 | Add a `POST /plugin/pair/describe` route (not in the spec) | The approve page shows the plugin's label and expiry before the person clicks Approve |
 
 ## Step 1 details (for reference)
@@ -139,6 +141,23 @@ The current state of the Figma plugin build. Update it at the end of every step.
   5. Select a section and use Quick send. Every frame should match at 1x.
 - Unverified in Figma: whether a clone keeps its position when it's moved into another frame (`appendChild`). If copied designs land in the wrong place, set each clone's `x` and `y` from its source.
 
+## Step 9 details (for reference)
+
+- Backend repo:
+  - `src/lib/syncRun.ts` (`checkSync`, `sendChanged`, `sha256Hex`) with tests in `syncRun.test.ts`.
+  - `quickSendRun.ts` is split into `exportAll` and `sendSlot`, which Sync reuses.
+  - `planQuickSend` has a `tagsOnly` option.
+  - `src/components/figma/Sync.tsx`, plus `pluginDeps.ts`, which it shares with Quick send.
+  - `ImageRec.sha256` added to the type (the server already returned it).
+  - Protocol 3. SRS FR-39 and `FIGMA_PLUGIN.md` are updated. No new routes.
+- Plugin repo: `src/tags.ts` (read, write and parse tags; still reads a single old tag). `tag` now replaces only that app's tag, and `findTagged` returns only the asked apps' tags.
+- Verified: 157 web, 343 backend and 21 plugin tests; typecheck in both repos; `next build`. **Not run in Figma yet.**
+- Owner check in Figma:
+  1. After Generate or a Quick send with "Remember these", open Sync and click Check for changes.
+  2. The first time, every slot shows as changed.
+  3. Upload, then check again. Every slot should now show as unchanged. If not, the export or the JPEG encoding isn't byte-for-byte stable (see Open questions): still correct, just slower.
+  4. Change one frame and check again. Only its slot should be listed.
+
 ## Already known about the backend
 
 - `app_images.sha256` already exists and is returned by `GET /apps/:appId/images`, so Sync's skip-unchanged needs no new hash field.
@@ -153,5 +172,5 @@ The current state of the Figma plugin build. Update it at the end of every step.
 
 - With "both stores" and one picked language, how does one language map to Apple and Play codes (`zh-Hans` vs `zh-CN`)? It could be answered by `/plugin/context`.
 - Does Figma Community review accept a plugin whose whole UI is remote? (The fallback is in the spec.)
-- Does the same frame always export to the same bytes? If not, Sync re-uploads everything: slower, but still correct.
+- Does the same frame always export to the same bytes, and is the browser's JPEG encoding of them deterministic? If not, Sync sees every slot as changed: slower, but still correct. Step 9's owner check answers this.
 - Does the Edge Function accept a 20 MB upload (the 5244×2950 universal asset)?

@@ -3,6 +3,7 @@
 // and in each section one row per slot of tagged frames at the slot's exact pixel size. The page and the sections
 // carry shared plugin data so they can be found again whatever their names become.
 
+import { readTags } from './tags.ts';
 import {
   PAGE_KEY, SECTION_KEY, TAG_KEY, TAG_NAMESPACE,
   type GenSection, type GenSlot, type ScaffoldInfo, type SlotTag,
@@ -78,7 +79,7 @@ export function createScaffold(figma: PluginAPI, progress: (requestId: number, d
         section.appendChild(f);
         f.x = x; f.y = rowY;
         const tag: SlotTag = { appId: slot.appId, store: slot.store, type: slot.type, group: slot.group, locale: sec.locale, position: slot.numbered ? n : null };
-        f.setSharedPluginData(TAG_NAMESPACE, TAG_KEY, JSON.stringify(tag));
+        f.setSharedPluginData(TAG_NAMESPACE, TAG_KEY, JSON.stringify([tag]));
         if (withText) {
           const t = figma.createText();
           t.fontName = FONT;
@@ -120,9 +121,6 @@ export function createScaffold(figma: PluginAPI, progress: (requestId: number, d
 
   // A frame has content when it holds anything other than Generate's placeholder text.
   const hasContent = (f: FrameNode) => f.children.some((c) => !c.getSharedPluginData(TAG_NAMESPACE, PLACEHOLDER_KEY));
-  const tagOf = (f: SceneNode): SlotTag | null => {
-    try { const t = JSON.parse(f.getSharedPluginData(TAG_NAMESPACE, TAG_KEY) || 'null'); return t && typeof t.appId === 'string' ? t : null; } catch { return null; }
-  };
   const slotOf = (t: SlotTag) => `${t.appId}|${t.type}|${t.group}|${t.position}`;
   const framesIn = (s: SectionNode) => s.children.filter((c): c is FrameNode => c.type === 'FRAME');
 
@@ -173,14 +171,14 @@ export function createScaffold(figma: PluginAPI, progress: (requestId: number, d
       const base = sections.find((s) => localeOf(s) === req.baseLocale);
       if (!base) throw new ScaffoldError(`The page has no ${req.baseLocale} section.`);
       const sources = new Map<string, FrameNode>();
-      for (const f of framesIn(base)) { const t = tagOf(f); if (t && hasContent(f)) sources.set(slotOf(t), f); }
+      for (const f of framesIn(base)) if (hasContent(f)) for (const t of readTags(f)) sources.set(slotOf(t), f);
       let copied = 0, replaced = 0, kept = 0, noBase = 0;
       for (const s of sections) {
         if (s === base) continue;
         for (const f of framesIn(s)) {
-          const t = tagOf(f);
-          if (!t) continue;
-          const src = sources.get(slotOf(t));
+          const tags = readTags(f);
+          if (!tags.length) continue;
+          const src = tags.map((t) => sources.get(slotOf(t))).find(Boolean);
           if (!src) { noBase++; continue; }
           const full = hasContent(f);
           if (full && !req.overwrite) { kept++; continue; }
