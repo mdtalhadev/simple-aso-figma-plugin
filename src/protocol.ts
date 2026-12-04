@@ -9,7 +9,7 @@
 //                     event.data.pluginMessage
 // The page learns the pluginId from its own URL: the sandbox opens <web app>/figma-plugin?pid=<figma.pluginId>.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2; // 2: scaffold, generate, addLanguages, copyToAll (step 8)
 export const FIGMA_ORIGIN = 'https://www.figma.com';
 
 // The hidden tag on a frame: setSharedPluginData('simpleaso', 'slot', JSON). Shared (not private) data so it
@@ -17,6 +17,16 @@ export const FIGMA_ORIGIN = 'https://www.figma.com';
 export const TAG_NAMESPACE = 'simpleaso';
 export const TAG_KEY = 'slot';
 export interface SlotTag { appId: string; store: 'play' | 'asc'; type: string; group: string; locale: string; position: number | null }
+
+// Generate (step 8). One slot to scaffold: frames are made at the slot's exact pixel size (export scale 1), named
+// <platform>/<device>/<locale>[/<nn>] and tagged. `numbered`: the slot holds several images, so names get a position.
+export interface GenSlot { appId: string; store: 'play' | 'asc'; type: string; group: string; device: string; label: string; width: number; height: number; count: number; numbered: boolean }
+// One language section: the slots (indexes into the page's slot list) whose app has this language.
+export interface GenSection { locale: string; slots: number[] }
+// The scaffold page's own record, kept on the page as shared plugin data (key 'page').
+export interface ScaffoldInfo { pageId: string; name: string; appIds: string[]; baseLocale: string; slots: GenSlot[]; locales: string[] }
+export const PAGE_KEY = 'page';
+export const SECTION_KEY = 'section';
 
 export interface FrameInfo { id: string; name: string; w: number; h: number; x: number; y: number; tag?: SlotTag }
 
@@ -33,6 +43,15 @@ export interface Requests {
   export: { req: { nodes: { id: string; scale: number }[] }; res: { count: number } };
   tag: { req: { nodeId: string; tag: SlotTag | null }; res: Record<string, never> };
   findTagged: { req: { appIds: string[] }; res: { frames: FrameInfo[] } };
+  // The Simple ASO page for exactly these apps, if there is one.
+  scaffold: { req: { appIds: string[] }; res: { page: ScaffoldInfo | null } };
+  // Creates the page with one section per language (refused if the page exists). Streams 'progress'.
+  generate: { req: { pageName: string; appIds: string[]; baseLocale: string; slots: GenSlot[]; sections: GenSection[] }; res: { page: ScaffoldInfo; frames: number } };
+  // Adds sections for languages the page doesn't have yet, with the page's own slots. Streams 'progress'.
+  addLanguages: { req: { appIds: string[]; sections: GenSection[] }; res: { page: ScaffoldInfo; added: string[]; frames: number } };
+  // Copies the base language's frame contents into the same frame (app, slot, position) of every other language.
+  // A frame that already has content is only replaced with overwrite. dryRun counts without changing anything.
+  copyToAll: { req: { appIds: string[]; baseLocale: string; overwrite: boolean; dryRun: boolean }; res: { copied: number; replaced: number; kept: number; noBase: number } };
 }
 export type RequestType = keyof Requests;
 

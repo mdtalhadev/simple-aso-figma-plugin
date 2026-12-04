@@ -2,9 +2,7 @@
 
 The current state of the Figma plugin build. Update it at the end of every step. "Backend" means the repo `../uploading_to google_asc`.
 
-**Next action:** the owner tries step 6 in the Figma desktop app (see "Step 6 details"), then spec step 7 in **both** repos: Quick send end to end.
-- Page (backend repo, `/figma-plugin`): read the selection (and `selection` events), match frames to slots with `slots.ts` and `frameName.ts`, then `export` with a long timeout. Export streams one `exported` event per frame. Then upload staged and call `replace-slot` per slot, with an optional "Remember these" (`tag`).
-- The bridge's default 15 s timeout is too short for `export`: pass a timeout that grows with the frame count.
+**Next action:** the owner tries steps 6 to 8 in the Figma desktop app (see "Step 8 details"), then spec step 9 in **both** repos: Sync with skip-unchanged. Sync uses `findTagged` (already built), hashes the bytes after `prepareImage` (the server's `sha256` is of the stored bytes) and compares them with `sha256` from `GET /apps/:appId/images`. Decide whether a frame may carry more than one tag (see the 2026-12-05 decision).
 
 **Supabase needs two migrations from branch `feat/plugin-auth`:** `20261204000000_plugin_tokens.sql` and `20261205000000_staged_images.sql`. The second needs Postgres 15 or later.
 
@@ -17,10 +15,10 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 3 | backend | Staged uploads + `replace-slot` + cron cleanup of staged rows | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a1dba4c`. Not pushed |
 | 4 | backend | `/connect-figma` page, Settings → Connected plugins, docs + SRS FR-39 + Privacy text | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a0f4b93`. Not pushed. Not checked in a browser yet |
 | 5 | backend | Move the size matcher to `src/lib/slots.ts`, add the name parser, `/figma-plugin` page shell (Connect, app and language picker) | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `320ea33`. Not pushed. The page can't be tried end to end until step 6 |
-| 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ✅ Built 2026-12-04, not yet tried in Figma | branch `feat/step6-plugin` (this repo). Not pushed |
-| 7 | both | Quick send end to end | ⏳ Next | |
-| 8 | both | Generate, Copy to all languages, Add missing languages | ⏳ | |
-| 9 | both | Sync with skip-unchanged | ⏳ | |
+| 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ✅ Built 2026-12-04, not yet tried in Figma | branch `feat/step6-plugin` (this repo), commit `fb65f8c`. Not pushed |
+| 7 | both | Quick send end to end | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-quick-send` (from `feat/plugin-auth`), commit `7a0d79f`; plugin branch `feat/step7-quick-send` (from `feat/step6-plugin`). Not pushed |
+| 8 | both | Generate, Copy to all languages, Add missing languages | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-generate` (from `feat/plugin-quick-send`); plugin branch `feat/step8-generate` (from `feat/step7-quick-send`). Not pushed |
+| 9 | both | Sync with skip-unchanged | ⏳ Next | |
 | 10 | plugin | Community listing, review submission | ⏳ | |
 
 ## Decisions (these override the spec)
@@ -38,6 +36,15 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-04 | Play tablet slots come only from a name or tag, never from size | The server accepts the same sizes for phone and tablet screenshots (320 to 3,840 px). The spec's "1,080 to 7,680" is only Google's recommendation |
 | 2026-12-04 | `manifest.json` is written by `scripts/build.mjs`. The dev manifest has `allowedDomains ["none"]` plus `devAllowedDomains` (localhost:3000, :8080, ws://localhost:3000). `npm run build:prod` writes `release/` with the real domains from `WEB_ORIGIN` and `API_ORIGIN` | The production web app domain isn't decided yet. Release builds stop if the domains or `PLUGIN_ID` are missing or not https |
 | 2026-12-04 | The sandbox answers only messages whose origin is `WEB_ORIGIN`, and `openExternal` opens only `WEB_ORIGIN` pages | Another page loaded in the window can't read the token or export frames |
+| 2026-12-05 | Quick send takes its store from the apps picked (iOS, Android or both), not a separate store switch | The app picker already holds one iOS and one Android app at most |
+| 2026-12-05 | A frame's tag counts only for the app it names. A tag or name for another language makes the frame red, not re-labelled | Sending German frames as English drafts by mistake is worse than a red line |
+| 2026-12-05 | Order can be changed by dragging, or with ‹ › buttons for keyboard users | The spec only says dragging |
+| 2026-12-05 | "Remember these" doesn't tag a frame that went to both stores | A tag holds one app. Sync (step 9) may need a list of tags, which means a protocol change |
+| 2026-12-05 | Generate makes frames at the store's **exact pixel size**, not at 1/3 or 1/2 for a 3x or 2x export | A 360×640 frame is also a valid Play size at 1x, so Quick send and Sync would upload it small |
+| 2026-12-05 | One Simple ASO page per set of apps. Generate refuses a second page; you delete the page to start over | The page is found by shared plugin data, whatever it's called |
+| 2026-12-05 | iPad isn't ticked by default | The API doesn't say whether the app supports iPad |
+| 2026-12-05 | Copy to all languages runs a dry run first, then offers "Replace all", "Only fill the empty ones" or Cancel | The spec says to ask before overwriting |
+| 2026-12-05 | Protocol version 2 | New requests: `scaffold`, `generate`, `addLanguages`, `copyToAll` |
 | 2026-12-04 | Add a `POST /plugin/pair/describe` route (not in the spec) | The approve page shows the plugin's label and expiry before the person clicks Approve |
 
 ## Step 1 details (for reference)
@@ -97,6 +104,41 @@ The current state of the Figma plugin build. Update it at the end of every step.
 - Verified: typecheck, 13 unit tests, dev and release builds. **Not run in Figma yet.** The owner checks: Import from manifest, run with the backend's dev servers up, then Connect, approve, and see the apps listed.
 - If Figma refuses `id: "simple-aso-dev"` on import, create a new plugin in Figma to get an id and build with `PLUGIN_ID=<id>`.
 
+## Step 7 details (for reference)
+
+- Backend repo:
+  - `src/lib/quickSend.ts` (plan: slot by tag, then name, then size; red and yellow checks; canvas order) and `src/lib/quickSendRun.ts` (export once, flatten, staged upload, `replace-slot` per slot, tags). Tests: `src/lib/quickSend.test.ts`.
+  - `figmaBridge.stream()`: request events restart the timeout, so long exports don't fail.
+  - `pluginApi.uploadStaged` and `replaceSlot`.
+  - The tab: `src/components/figma/QuickSend.tsx`, with thumbnails exported at 72 px.
+  - No new routes, so API.md and Postman are unchanged. SRS FR-39 and `FIGMA_PLUGIN.md` are updated.
+- Plugin repo: a selected section or group stands for the frames inside it (not frames nested inside frames).
+- Verified: 145 web, 343 backend and 14 plugin tests; typecheck in both repos; `next build`. **Not run in Figma yet.**
+- Owner check in Figma, with the backend's dev servers up:
+  1. Select an iPhone-sized frame (for example 440×956) and a 1024×500 frame.
+  2. Pick one iOS and one Android app, then open Quick send. You should see App Store screenshots, Play phone screenshots (yellow, not 9:16) and the feature graphic.
+  3. Send, then check the drafts in the web app.
+  4. Send again with a frame renamed `android/phone/xx-XX/01`. It should be red.
+- If the App Store sizes fail to load, `POST /asc/images/groups` needs the app's store connection, which the local dev server may not have. Try a Play-only app first.
+
+## Step 8 details (for reference)
+
+- Backend repo:
+  - `src/lib/generatePlan.ts` (slot options, sections per language, request) with tests in `generatePlan.test.ts`. One test checks that generated frames map back to the same slot at 1x through Quick send.
+  - `src/components/figma/Generate.tsx`, plus `useAscGroups.ts`, which it shares with Quick send.
+  - Protocol v2 in `figmaProtocol.ts`. `FIGMA_PLUGIN.md` and SRS FR-39 are updated. No new API routes.
+- Plugin repo:
+  - `src/scaffold.ts` (generate, add languages, copy to all, find the page) with tests in `test/scaffold.test.ts`. One test builds a 33-language scaffold.
+  - `src/protocol.ts` is copied from the backend.
+- Verified: 151 web, 343 backend and 20 plugin tests; typecheck in both repos; `next build`. **Not run in Figma yet.**
+- Owner check in Figma:
+  1. Pick an app with several languages. In Generate, keep the defaults and click Generate. You should get one new page with a section per language.
+  2. Draw something in the base frames, then use Copy to all languages.
+  3. Edit one German frame, then copy again. It should ask before replacing.
+  4. Add a language to the app in the web app, reopen the plugin, and use Add missing languages.
+  5. Select a section and use Quick send. Every frame should match at 1x.
+- Unverified in Figma: whether a clone keeps its position when it's moved into another frame (`appendChild`). If copied designs land in the wrong place, set each clone's `x` and `y` from its source.
+
 ## Already known about the backend
 
 - `app_images.sha256` already exists and is returned by `GET /apps/:appId/images`, so Sync's skip-unchanged needs no new hash field.
@@ -105,6 +147,7 @@ The current state of the Figma plugin build. Update it at the end of every step.
 
 ## Open questions
 
+- The App Store universal (hero) asset's placement type name: `ios/universal` names match it by the word `UNIVERSAL`.
 - What is the production web app domain? `build:prod` needs it as `WEB_ORIGIN`.
 - Does `allowedDomains: ["none"]` with `devAllowedDomains` let the dev plugin window navigate to localhost? The docs don't say whether navigation counts as network access. If the window stays blank, add the localhost origins to `allowedDomains` in the dev manifest. Figma then requires `reasoning`, which is already set.
 
