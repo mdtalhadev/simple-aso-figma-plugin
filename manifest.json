@@ -1,0 +1,21 @@
+{
+  "name": "Simple ASO",
+  "id": "simple-aso-dev",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ],
+    "devAllowedDomains": [
+      "http://localhost:3000",
+      "http://localhost:8080",
+      "ws://localhost:3000"
+    ],
+    "reasoning": "The plugin window is the Simple ASO web app page, which sends the frames you choose to your Simple ASO account through its API. Nothing is sent anywhere else."
+  }
+}

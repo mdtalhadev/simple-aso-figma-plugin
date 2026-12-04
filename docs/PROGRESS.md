@@ -2,16 +2,9 @@
 
 The current state of the Figma plugin build. Update it at the end of every step. "Backend" means the repo `../uploading_to google_asc`.
 
-**Next action:** spec step 6, in **this repo**: the plugin itself.
-- `manifest.json`: `editorType ["figma"]`, `documentAccess "dynamic-page"`, `networkAccess.allowedDomains` = web app domain + Supabase functions domain, `devAllowedDomains` = `http://localhost:3000` and `http://localhost:8080`, plus a `reasoning` line. Check the manifest fields against Figma's manifest docs first: they were **not** verified yet.
-- `src/protocol.ts`: a copy of the backend's `src/lib/figmaProtocol.ts`.
-- `src/code.ts`, the sandbox:
-  - `figma.showUI('<script>location.href="<web app>/figma-plugin?pid=' + figma.pluginId + '"</script>', { width: 360, height: 600 })`
-  - answer every request in `Requests` (hello, token get/set/clear via `figma.clientStorage`, openExternal, resize, getSelection, export via `exportAsync` PNG at a scale streaming `exported` events, tag/findTagged via shared plugin data)
-  - send `selection` events on `selectionchange`
-  - reply with `figma.ui.postMessage(msg, { origin: WEB_ORIGIN })`
-- The web app origin: a build-time constant (dev: `http://localhost:3000`).
-- Build: TypeScript + esbuild to `dist/code.js`. Done when the dev plugin opens, connects to the local dev server, and lists the apps.
+**Next action:** the owner tries step 6 in the Figma desktop app (see "Step 6 details"), then spec step 7 in **both** repos: Quick send end to end.
+- Page (backend repo, `/figma-plugin`): read the selection (and `selection` events), match frames to slots with `slots.ts` and `frameName.ts`, then `export` with a long timeout. Export streams one `exported` event per frame. Then upload staged and call `replace-slot` per slot, with an optional "Remember these" (`tag`).
+- The bridge's default 15 s timeout is too short for `export`: pass a timeout that grows with the frame count.
 
 **Supabase needs two migrations from branch `feat/plugin-auth`:** `20261204000000_plugin_tokens.sql` and `20261205000000_staged_images.sql`. The second needs Postgres 15 or later.
 
@@ -24,8 +17,8 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 3 | backend | Staged uploads + `replace-slot` + cron cleanup of staged rows | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a1dba4c`. Not pushed |
 | 4 | backend | `/connect-figma` page, Settings → Connected plugins, docs + SRS FR-39 + Privacy text | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a0f4b93`. Not pushed. Not checked in a browser yet |
 | 5 | backend | Move the size matcher to `src/lib/slots.ts`, add the name parser, `/figma-plugin` page shell (Connect, app and language picker) | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `320ea33`. Not pushed. The page can't be tried end to end until step 6 |
-| 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ⏳ Next | |
-| 7 | both | Quick send end to end | ⏳ | |
+| 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ✅ Built 2026-12-04, not yet tried in Figma | branch `feat/step6-plugin` (this repo). Not pushed |
+| 7 | both | Quick send end to end | ⏳ Next | |
 | 8 | both | Generate, Copy to all languages, Add missing languages | ⏳ | |
 | 9 | both | Sync with skip-unchanged | ⏳ | |
 | 10 | plugin | Community listing, review submission | ⏳ | |
@@ -43,6 +36,8 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-04 | Add `DELETE /plugin/token` (not in the spec): the plugin's Disconnect revokes its own token on the server | Forgetting the token locally isn't enough if a copy exists |
 | 2026-12-04 | `/connect-figma` can't be framed (`X-Frame-Options: DENY`, `frame-ancestors 'none'`) | Prevents clickjacking of Approve. `/figma-plugin` must stay frameable |
 | 2026-12-04 | Play tablet slots come only from a name or tag, never from size | The server accepts the same sizes for phone and tablet screenshots (320 to 3,840 px). The spec's "1,080 to 7,680" is only Google's recommendation |
+| 2026-12-04 | `manifest.json` is written by `scripts/build.mjs`. The dev manifest has `allowedDomains ["none"]` plus `devAllowedDomains` (localhost:3000, :8080, ws://localhost:3000). `npm run build:prod` writes `release/` with the real domains from `WEB_ORIGIN` and `API_ORIGIN` | The production web app domain isn't decided yet. Release builds stop if the domains or `PLUGIN_ID` are missing or not https |
+| 2026-12-04 | The sandbox answers only messages whose origin is `WEB_ORIGIN`, and `openExternal` opens only `WEB_ORIGIN` pages | Another page loaded in the window can't read the token or export frames |
 | 2026-12-04 | Add a `POST /plugin/pair/describe` route (not in the spec) | The approve page shows the plugin's label and expiry before the person clicks Approve |
 
 ## Step 1 details (for reference)
@@ -90,6 +85,18 @@ The current state of the Figma plugin build. Update it at the end of every step.
 - `figma.fileKey` is only available to private plugins, so `hello.fileKey` may be null.
 - Verified: 133 web and 343 backend tests pass, typecheck is clean, and `/figma-plugin` and `/connect-figma` return 200 on the dev server, with framing headers on `/connect-figma`.
 
+## Step 6 details (for reference)
+
+- Files: `src/code.ts` (entry), `src/sandbox.ts` (every request in `Requests` plus `selection` events), `src/protocol.ts` (copy of the backend file; `npm run check:protocol` compares them), `scripts/build.mjs`, `test/sandbox.test.ts`.
+- Checked against `@figma/plugin-typings`: `figma.ui.postMessage(msg, { origin })`, `onmessage(msg, { origin })`, and `findAllWithCriteria({ sharedPluginData })`. The manifest fields were checked against Figma's manifest docs (2026-12-04). `api` is `1.0.0`, the only version the docs show.
+- Behavior:
+  - The token is stored under `clientStorage` key `token`. Only a `sap_` + 43-character token is accepted.
+  - `export` finds every node first, so a missing frame fails before anything is sent. It then exports PNGs one at a time (scale > 0 and ≤ 4, at most 500 nodes), sending `exported` and then `progress` for each one.
+  - `findTagged` calls `loadAllPagesAsync` and returns only tags for the listed `appIds`.
+  - Only FRAME, COMPONENT and INSTANCE nodes count as frames.
+- Verified: typecheck, 13 unit tests, dev and release builds. **Not run in Figma yet.** The owner checks: Import from manifest, run with the backend's dev servers up, then Connect, approve, and see the apps listed.
+- If Figma refuses `id: "simple-aso-dev"` on import, create a new plugin in Figma to get an id and build with `PLUGIN_ID=<id>`.
+
 ## Already known about the backend
 
 - `app_images.sha256` already exists and is returned by `GET /apps/:appId/images`, so Sync's skip-unchanged needs no new hash field.
@@ -97,6 +104,9 @@ The current state of the Figma plugin build. Update it at the end of every step.
 - Image types for Play: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `featureGraphic`. For Apple: placement types such as `APP_SCREENSHOT` and `PRODUCT_PAGE_HEADER_ASSET`, from reference data.
 
 ## Open questions
+
+- What is the production web app domain? `build:prod` needs it as `WEB_ORIGIN`.
+- Does `allowedDomains: ["none"]` with `devAllowedDomains` let the dev plugin window navigate to localhost? The docs don't say whether navigation counts as network access. If the window stays blank, add the localhost origins to `allowedDomains` in the dev manifest. Figma then requires `reasoning`, which is already set.
 
 - With "both stores" and one picked language, how does one language map to Apple and Play codes (`zh-Hans` vs `zh-CN`)? It could be answered by `/plugin/context`.
 - Does Figma Community review accept a plugin whose whole UI is remote? (The fallback is in the spec.)

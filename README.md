@@ -7,4 +7,33 @@ A Figma plugin that sends store screenshots designed in Figma to Simple ASO as *
 - Backend side (in the web app repo): `docs/FIGMA_PLUGIN.md`
 - Backend API (Postman): [docs/postman/](docs/postman/)
 
-Status: the backend work is in progress. The plugin code starts at spec step 6.
+## Layout
+
+| File | Does |
+|---|---|
+| `src/code.ts` | Entry point. Opens the plugin window on the hosted `/figma-plugin` page and wires up `sandbox.ts` |
+| `src/sandbox.ts` | Answers the page's requests: token storage, selection, PNG export, tags, opening the approval page |
+| `src/protocol.ts` | The message types. **A copy of the backend's `src/lib/figmaProtocol.ts`**: `npm run check:protocol` compares them |
+| `scripts/build.mjs` | Bundles `dist/code.js` and writes `manifest.json` |
+| `test/` | Unit tests with a fake `figma` object (`node --test`) |
+
+## Run it locally (development plugin)
+
+1. In the backend repo, start the API (`npm run dev -w backend`, port 8080, local dev mode) and the web app (`npm run dev`, port 3000).
+2. Here: `npm install`, then `npm run build` (or `npm run watch`).
+3. Figma **desktop app** → Plugins → Development → Import plugin from manifest → pick this folder's `manifest.json`.
+4. Run it. The window loads `http://localhost:3000/figma-plugin`. Connect, approve in the browser, and the apps should be listed.
+
+Other origins: `WEB_ORIGIN=… API_ORIGIN=… npm run build`.
+
+## Release build
+
+```
+WEB_ORIGIN=https://<web app> API_ORIGIN=https://<project-ref>.supabase.co PLUGIN_ID=<id from Figma> npm run build:prod
+```
+
+This writes `release/manifest.json` and `release/dist/code.js` (git-ignored). Publish from that folder.
+
+## Checks
+
+`npm run typecheck`, `npm test`, `npm run check:protocol`.

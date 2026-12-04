@@ -13,7 +13,7 @@ This repo is the **Figma plugin** for Simple ASO. It turns store screenshots des
 
 | Repo | Path | Holds |
 |---|---|---|
-| Plugin (this one) | `/Users/zeeshanjaved/Documents/GitHub/shared/simple-aso-figma-plugin` | `manifest.json`, sandbox `src/code.ts`, `ui.html` shim, `protocol.ts`, docs |
+| Plugin (this one) | `/Users/zeeshanjaved/Documents/GitHub/shared/simple-aso-figma-plugin` | `manifest.json` (written by `scripts/build.mjs`), sandbox `src/code.ts` + `src/sandbox.ts` (the UI shim is an inline script in `showUI`), `src/protocol.ts`, tests, docs |
 | Web app + backend | `/Users/zeeshanjaved/Documents/GitHub/shared/uploading_to google_asc` (the spec calls it `store_meta_update_web`) | Next.js web app (`src/`), Supabase Edge Function `api` (`supabase/functions/_shared/app.ts`, logic in `_shared/core/`), migrations, the `/figma-plugin` and `/connect-figma` pages |
 
 The backend is Supabase (Postgres, Auth, Storage, one Edge Function). **We add new API routes there whenever the plugin needs them.** Follow that repo's `AGENTS.md`: core logic in `core/` with unit tests, a migration with RLS on and no grants, and updates to `docs/API.md`, `DATA_MODEL.md`, `ARCHITECTURE.md` and the Postman collection in the same change.
