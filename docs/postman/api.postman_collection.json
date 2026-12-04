@@ -1,0 +1,2844 @@
+{
+  "info": {
+    "name": "Supabase Edge Functions API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Requests for the `api` and `auth-email` Supabase Edge Functions. The written reference is `docs/API.md`; routes are registered in `supabase/functions/_shared/app.ts`.\n\n## Setup\n\n1. Import this collection and one environment from `docs/postman/` (local or hosted).\n\n2. In the environment fill `projectRef`, `anonKey`, `email`, `password` (hosted) and keep them out of git.\n\n3. Run **0. Sign in > Sign in with password**. It stores `accessToken`.\n\n4. Run **Teams > List my teams**, **Apps > List apps**, **Store accounts > List store accounts**. Their test scripts fill `workspaceId`, `appId` and `credentialId` when empty.\n\n## Auth and team\n\nEvery `api` route except `/health` and `/cron/sync` needs `Authorization: Bearer <Supabase access token>` (set at collection level). The collection sends `X-Workspace: {{workspaceId}}` when that variable is set; without it the personal team is used.\n\n## Roles\n\nviewer < editor < admin < owner. Each request's description states its minimum role. 403 `forbidden_role` when the role is too low.\n\n## Errors\n\n`{ \"error\": \"<plain words>\", \"code\": \"<stable name>\" }`. Codes: `unauthenticated` (401), `not_member`, `forbidden_role`, `forbidden` (403), `IN_REVIEW`, `STATE_CONFLICT` (409), `BAD_CREDENTIAL`, `NO_ACCESS`, `API_DISABLED`, `APP_NOT_READY`, `APP_NOT_FOUND`, `NO_EDITABLE_VERSION`, `NO_APP_INFO`, `INVALID_IMAGES`, `INVALID_VALUE` (422), `RATE_LIMITED` (429, with `Retry-After`), `maintenance` (503).\n\n## Safety\n\nRequests marked ⚠️ write to Google Play or App Store Connect, or delete data. Store pushes ship with `confirm: false` so an accidental send is refused; review the diff, then set it to `true`. Use a throwaway test app. Never store real credentials in this collection or a shared Postman workspace."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Send X-Workspace only when a team is selected (an empty header would be refused).",
+          "const ws = pm.variables.get('workspaceId');",
+          "if (ws && pm.request.url.toString().indexOf(pm.variables.get('baseUrl')) === 0) pm.request.headers.upsert({ key: 'X-Workspace', value: ws });"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "workspaceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "appId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "credentialId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "imageId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "snapshotId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "memberUid",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inviteWorkspaceId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Sign in (Supabase Auth)",
+      "description": "Gets a Supabase access token for the `api` function. Not part of the `api` function itself.\n\nRun **Sign in with password** once; its test script stores `accessToken` and `refreshToken` in the collection variables. Tokens expire after about an hour; run **Refresh token** to get a new one.\n\nLocally with `LOCAL_DEV=1` sign-in is bypassed and any token works.",
+      "item": [
+        {
+          "name": "Sign in with password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/auth/v1/token?grant_type=password",
+              "host": [
+                "{{supabaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "token"
+              ],
+              "query": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                }
+              ]
+            },
+            "description": "Email and password sign-in through Supabase Auth (GoTrue). Fill `email` and `password` in the environment. Never commit real values.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  pm.collectionVariables.set('accessToken', j.access_token);",
+                  "  pm.collectionVariables.set('refreshToken', j.refresh_token);",
+                  "  console.log('Signed in as', j.user && j.user.email);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/auth/v1/token?grant_type=refresh_token",
+              "host": [
+                "{{supabaseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "token"
+              ],
+              "query": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  pm.collectionVariables.set('accessToken', j.access_token);",
+                  "  pm.collectionVariables.set('refreshToken', j.refresh_token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "description": "Health check, field limits and the scheduled sync trigger.",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "**Minimum role:** none (no token needed)",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Field definitions and limits",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/meta/fields",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "meta",
+                "fields"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nField names and limits per store, the same table the server validates drafts with."
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/meta/fields",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "meta",
+                    "fields"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"play\": {\n    \"title\": {\n      \"max\": 30,\n      \"required\": true\n    }\n  },\n  \"asc\": {\n    \"keywords\": {\n      \"max\": 100,\n      \"required\": false,\n      \"unit\": \"bytes\"\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cron: sync all apps",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cron/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cron",
+                "sync"
+              ]
+            },
+            "description": "**Minimum role:** shared secret\n\nRefreshes the cached live state of every app in every team. Uses `Authorization: Bearer <CRON_SECRET>`, not a user token. 404 when `CRON_SECRET` is not set on the function, 401 when it is wrong.\n\nReads every store account: do not point this at production casually.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{cronSecret}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "description": "The signed-in person. Any role may edit their own profile.",
+      "item": [
+        {
+          "name": "Get me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "**Minimum role:** viewer"
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uid\": \"uuid\",\n  \"email\": \"you@example.com\",\n  \"displayName\": \"Your Name\",\n  \"hasAvatar\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Set display name",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nUp to 60 characters; spaces collapsed, control and direction-override characters removed. `\"\"` or `null` clears it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Your Name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get my photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nReturns the image bytes; 404 when none."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload my photo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "image/png"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nRaw PNG or JPEG as the body (pick a file under Body > binary; set `Content-Type` to `image/jpeg` for JPEG). Type is checked from the file header. Up to 1 MB, 32 to 1024 px per side; otherwise 413/415/422. Replaces the old photo.",
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete my photo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "**Minimum role:** viewer"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete my account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/account/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "account",
+                "delete"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\n⚠️ **Irreversible.** Deletes the signed-in person: personal team and its data, memberships, invitations to their address, and the sign-in. `confirmEmail` must equal the account email. 409 while they own a shared team or others are in their personal team. Safe to repeat if removing the sign-in failed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmEmail\": \"you@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Teams",
+      "description": "Teams (workspaces), members and invitations.\n\nThe **current team** is chosen with the `X-Workspace` header, which the collection sends automatically when the `workspaceId` variable is set (otherwise the personal team is used).",
+      "item": [
+        {
+          "name": "List my teams",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nPersonal team first. Each entry: `workspaceId`, name, role, owner email, `personal`, `memberCount` (active members plus unexpired invites), `hasLogo`.\n\nThe test script stores the first team id in `workspaceId` if it is empty."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 && !pm.collectionVariables.get('workspaceId')) {",
+                  "  const j = pm.response.json();",
+                  "  if (j[0]) pm.collectionVariables.set('workspaceId', j[0].workspaceId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a team",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nThe caller becomes owner. At most 10 owned teams.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"My team\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const j = pm.response.json();",
+                  "  const v = j.workspaceId;",
+                  "  if (v) { pm.collectionVariables.set('workspaceId', v); console.log('workspaceId =', v); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rename current team",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspace",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace"
+              ]
+            },
+            "description": "**Minimum role:** owner",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Leave current team",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/leave",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "leave"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nNot allowed for the owner."
+          },
+          "response": []
+        },
+        {
+          "name": "Transfer ownership",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/transfer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "transfer"
+              ]
+            },
+            "description": "**Minimum role:** owner\n\nHands the team to another member; the old owner becomes admin. Not for personal teams.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"{{memberUid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete current team",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "delete"
+              ]
+            },
+            "description": "**Minimum role:** owner\n\n⚠️ **Irreversible.** Deletes the team and everything under it, including stored image files. `confirmName` must equal the team name. Not for personal teams.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmName\": \"Exact team name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get team logo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/logo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "logo"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nImage bytes; 404 when none."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload team logo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "image/png"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/logo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "logo"
+              ]
+            },
+            "description": "**Minimum role:** admin\n\nSame file rules as the profile photo (PNG/JPEG, up to 1 MB, 32 to 1024 px).",
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete team logo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/logo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "logo"
+              ]
+            },
+            "description": "**Minimum role:** admin"
+          },
+          "response": []
+        },
+        {
+          "name": "List members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "members"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nMembers (with `displayName`, `hasAvatar`) and pending invites (with `expired`), plus the caller's `role`."
+          },
+          "response": []
+        },
+        {
+          "name": "Member photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/members/:uid/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "members",
+                ":uid",
+                "avatar"
+              ],
+              "variable": [
+                {
+                  "key": "uid",
+                  "value": "{{memberUid}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\n404 unless that person is in the current team."
+          },
+          "response": []
+        },
+        {
+          "name": "Invite member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/invite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "invite"
+              ]
+            },
+            "description": "**Minimum role:** admin\n\n`role`: `admin`, `editor` or `viewer` (only the owner can add admins). Refreshes a pending invite. Emails the invitee; response has `emailSent` and `expiresAt`. Inviting an existing member is 400.\n\n**Sends a real email** when a mailer is configured.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"teammate@example.com\",\n  \"role\": \"editor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Change member role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/members/:uid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "members",
+                ":uid"
+              ],
+              "variable": [
+                {
+                  "key": "uid",
+                  "value": "{{memberUid}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** admin\n\n`admin`, `editor` or `viewer`. The owner's role cannot change; only the owner can make or change admins.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove member or invite",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspace/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspace",
+                "members"
+              ]
+            },
+            "description": "**Minimum role:** admin\n\nSend `{ uid }` to remove a member or `{ email }` to cancel a pending invite. The owner cannot be removed; only the owner can remove admins.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"{{memberUid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Invitations",
+      "description": "Invitations addressed to the signed-in user's verified email.",
+      "item": [
+        {
+          "name": "My pending invitations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invitations"
+              ]
+            },
+            "description": "**Minimum role:** viewer"
+          },
+          "response": []
+        },
+        {
+          "name": "Accept invitation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invitations/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invitations",
+                "accept"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nAccepting never changes an existing member.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workspaceId\": \"{{inviteWorkspaceId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Decline invitation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invitations/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invitations",
+                "decline"
+              ]
+            },
+            "description": "**Minimum role:** viewer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workspaceId\": \"{{inviteWorkspaceId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Store accounts (credentials)",
+      "description": "Store credentials are encrypted on the server; responses never contain secrets.\n\n**Never save a real service account JSON or `.p8` key in a shared Postman workspace or in this file.** Paste it into the request locally, send, then clear it.",
+      "item": [
+        {
+          "name": "List store accounts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nLabels and types only."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 && !pm.collectionVariables.get('credentialId')) {",
+                  "  const j = pm.response.json();",
+                  "  if (j[0]) pm.collectionVariables.set('credentialId', j[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add Google Play account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "**Minimum role:** admin\n\n`secret` is the whole service account JSON as a string (escape it, or build it in a pre-request script). Returns metadata only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"play\",\n  \"label\": \"Play service account\",\n  \"secret\": \"<the service account JSON file contents, as one string>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const j = pm.response.json();",
+                  "  const v = j.id;",
+                  "  if (v) { pm.collectionVariables.set('credentialId', v); console.log('credentialId =', v); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add App Store Connect account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credentials"
+              ]
+            },
+            "description": "**Minimum role:** admin\n\n`secret` is a JSON **string** with `keyId` (10 characters), `issuerId` (UUID) and `privateKey` (contents of the `.p8` file). Validated before it is stored.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"asc\",\n  \"label\": \"ASC API key\",\n  \"secret\": \"{\\\"keyId\\\":\\\"ABCDE12345\\\",\\\"issuerId\\\":\\\"00000000-0000-0000-0000-000000000000\\\",\\\"privateKey\\\":\\\"-----BEGIN PRIVATE KEY-----\\\\n...\\\\n-----END PRIVATE KEY-----\\\"}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const j = pm.response.json();",
+                  "  const v = j.id;",
+                  "  if (v) { pm.collectionVariables.set('credentialId', v); console.log('credentialId =', v); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test store account",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/credentials/:id/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credentials",
+                ":id",
+                "test"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{credentialId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** admin\n\nCalls the live store with the credential. Returns `{ ok, error? }`."
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/credentials/:id/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "credentials",
+                    ":id",
+                    "test"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{credentialId}}"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete store account",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/credentials/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credentials",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{credentialId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** admin\n\nApps that used it are left with no account; reconnect them with **Apps > Switch store account**."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Google Play: invited email",
+      "description": "Optional \"invite our email\" Google Play access (needs `PLAY_MANAGED_SA_JSON` on the server).",
+      "item": [
+        {
+          "name": "Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/play/managed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "managed"
+              ]
+            },
+            "description": "**Minimum role:** viewer"
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/play/managed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "play",
+                    "managed"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"enabled\": true,\n  \"email\": \"service@example.iam.gserviceaccount.com\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get ownership code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/play/managed/claim",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "managed",
+                "claim"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nThe ownership code for this team and package, and the steps to follow in Play Console.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packageName\": \"com.example.app\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify and connect app",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/play/managed/connect",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "managed",
+                "connect"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nChecks our email can open the app and the team's code is in the app's contact website, then adds the app. Plain `POST /apps` refuses these accounts.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packageName\": \"com.example.app\",\n  \"displayName\": \"Example\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const j = pm.response.json();",
+                  "  const v = j.id;",
+                  "  if (v) { pm.collectionVariables.set('appId', v); console.log('appId =', v); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Apps",
+      "description": "Apps registered in the current team. Restricted apps answer 404 to people without access.",
+      "item": [
+        {
+          "name": "List apps",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nThe test script stores the first app id in `appId` if it is empty."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 && !pm.collectionVariables.get('appId')) {",
+                  "  const j = pm.response.json();",
+                  "  if (j[0]) pm.collectionVariables.set('appId', j[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register app",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\n`store`: `play` or `asc`. `packageOrBundleId` is the Play package name or the App Store bundle id. The credential must be in this team and for the same store.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store\": \"play\",\n  \"packageOrBundleId\": \"com.example.app\",\n  \"credentialId\": \"{{credentialId}}\",\n  \"displayName\": \"Example\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const j = pm.response.json();",
+                  "  const v = j.id;",
+                  "  if (v) { pm.collectionVariables.set('appId', v); console.log('appId =', v); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh live cache (sync)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "sync"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nReads the store and refreshes the cached live state and icon. Drafts are untouched."
+          },
+          "response": []
+        },
+        {
+          "name": "Who can open the app",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "access"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** admin"
+          },
+          "response": []
+        },
+        {
+          "name": "Set who can open the app",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "access"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** admin\n\nRestricted apps are visible only to the listed editors/viewers; owners and admins always see them. Everyone else gets 404.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"restricted\": true,\n  \"userIds\": [\n    \"{{memberUid}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Switch store account",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/credential",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "credential"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** admin\n\nPoint the app at another account of the same store. Refuses the shared invited-email account.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credentialId\": \"{{credentialId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete app",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "delete"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** admin\n\n⚠️ Removes the app from this tool (drafts, snapshots, images and files, access, push runs). Nothing changes in Google Play or App Store Connect; the store account stays. `confirmName` must equal the app name.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmName\": \"Exact app name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Drafts",
+      "description": "Text drafts per locale. Field names per store come from **System > Field definitions**.",
+      "item": [
+        {
+          "name": "Get drafts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/drafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "drafts"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nObject keyed by locale, each holding the fields."
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/apps/:appId/drafts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "apps",
+                    ":appId",
+                    "drafts"
+                  ],
+                  "variable": [
+                    {
+                      "key": "appId",
+                      "value": "{{appId}}"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"en-US\": {\n    \"title\": \"My App\",\n    \"shortDescription\": \"Short pitch, up to 80 characters\",\n    \"fullDescription\": \"Full description, up to 4000 characters.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Save draft (Google Play)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/drafts/:locale",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "drafts",
+                ":locale"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                },
+                {
+                  "key": "locale",
+                  "value": "{{locale}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nValidated against the field limits; 422 with the errors otherwise.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": {\n    \"title\": \"My App\",\n    \"shortDescription\": \"Short pitch, up to 80 characters\",\n    \"fullDescription\": \"Full description, up to 4000 characters.\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Save draft (App Store)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/drafts/:locale",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "drafts",
+                ":locale"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                },
+                {
+                  "key": "locale",
+                  "value": "{{locale}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nValidated against the field limits (`keywords` is counted in bytes); 422 with the errors otherwise.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": {\n    \"name\": \"My App\",\n    \"subtitle\": \"Up to 30 characters\",\n    \"description\": \"Up to 4000 characters.\",\n    \"keywords\": \"comma,separated,up,to,100,bytes\",\n    \"promotionalText\": \"Up to 170 characters\",\n    \"whatsNew\": \"Bug fixes\",\n    \"marketingUrl\": \"https://example.com\",\n    \"supportUrl\": \"https://example.com/support\",\n    \"privacyPolicyUrl\": \"https://example.com/privacy\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete drafts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/drafts/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "drafts",
+                "delete"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nDeletes the text drafts of those locales. Returns `{ deleted }`. Store and draft images are untouched.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locales\": [\n    \"fr-FR\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Import preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/import/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "import",
+                "preview"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\n`format`: `csv`, `text` or `fastlane`. `files`: `[{ name, content }]`, at most 4 MB of text. `locale` is required for one-language imports (`text`, or a two-column CSV); `languages` filters all-language imports. Writes nothing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"format\": \"csv\",\n  \"files\": [\n    {\n      \"name\": \"listing.csv\",\n      \"content\": \"field,en-US,de-DE\\ntitle,My App,Meine App\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Import apply",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/import/apply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "import",
+                "apply"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nSame body as preview. Merges the imported text into the drafts and returns `{ updatedLocales }`. Nothing is pushed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"format\": \"csv\",\n  \"files\": [\n    {\n      \"name\": \"listing.csv\",\n      \"content\": \"field,en-US,de-DE\\ntitle,My App,Meine App\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Google Play: text",
+      "description": "Pull, review and push the store listing text.",
+      "item": [
+        {
+          "name": "Pull live listings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/play/pull",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "pull"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nFetches the live listings, caches them, and seeds drafts only for locales with no draft (unless `overwriteDrafts: true`). Returns `{ listings, seededLocales, keptDraftLocales }`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\",\n  \"overwriteDrafts\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Diff drafts vs live",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/play/diff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "diff"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nReturns `{ diff, validation, warnings, sinceSync }`. `sinceSync` lists what changed in the store since the last sync (or `null`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Push drafts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/play/push",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "push"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\n⚠️ **Writes to the live store.** Review the matching `/diff` first. `confirm` is `false` in this example so an accidental send is refused (400); set it to `true` to push. A snapshot of the live listing is taken before anything is written, and nothing is ever submitted for review.\n\n`runId` (optional uuid) lets you poll **Push runs > Get push run**. 409 `IN_REVIEW` when Play already has changes in review (nothing is published and that review is not cancelled).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\",\n  \"confirm\": false,\n  \"runId\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "App Store Connect: text",
+      "description": "Pull, review and push the editable App Store version's metadata.",
+      "item": [
+        {
+          "name": "Pull live listings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asc/pull",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asc",
+                "pull"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nLike the Play pull; also returns `version: { string, state, editable }`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\",\n  \"overwriteDrafts\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Diff drafts vs live",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asc/diff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asc",
+                "diff"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nReturns `{ diff, validation, warnings, version, sinceSync }`. A field missing from the draft is never cleared, and the diff reflects that.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Push drafts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asc/push",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asc",
+                "push"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\n⚠️ **Writes to the live store.** Review the matching `/diff` first. `confirm` is `false` in this example so an accidental send is refused (400); set it to `true` to push. A snapshot of the live listing is taken before anything is written, and nothing is ever submitted for review.\n\nWrites to the editable version only. Returns `{ snapshotId, partial, ... }`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\",\n  \"confirm\": false,\n  \"runId\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Images",
+      "description": "Draft images stored in Supabase Storage, per app, locale and type (both stores).",
+      "item": [
+        {
+          "name": "List images",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/images",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "images"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 && !pm.collectionVariables.get('imageId')) {",
+                  "  const j = pm.response.json();",
+                  "  if (j[0]) pm.collectionVariables.set('imageId', j[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload image",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "image/png"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/images?locale=en-US&type=phoneScreenshots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "images"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ],
+              "query": [
+                {
+                  "key": "locale",
+                  "value": "en-US",
+                  "description": "Locale code"
+                },
+                {
+                  "key": "type",
+                  "value": "phoneScreenshots",
+                  "description": "Play: image type (e.g. phoneScreenshots, featureGraphic, icon). App Store: placement type, e.g. APP_SCREENSHOT or PRODUCT_PAGE_HEADER_ASSET"
+                },
+                {
+                  "key": "group",
+                  "value": "",
+                  "description": "App Store only: the device group from /asc/images/groups",
+                  "disabled": true
+                },
+                {
+                  "key": "name",
+                  "value": "shot1.png",
+                  "description": "Optional original file name",
+                  "disabled": true
+                },
+                {
+                  "key": "mtime",
+                  "value": "",
+                  "description": "Optional file modified time (ms)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nRaw image bytes as the body (Body > binary). `Content-Type`: `image/png`, `image/jpeg` or `image/webp`; max 20 MB. Verified and stored unchanged. Returns `{ image, warnings }`.",
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const j = pm.response.json();",
+                  "  const v = j.image && j.image.id;",
+                  "  if (v) { pm.collectionVariables.set('imageId', v); console.log('imageId =', v); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reorder images",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/images/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "images",
+                "reorder"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\n`ids` must list every image of that locale, type (and `group`, for the App Store) exactly once, in the new order.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locale\": \"en-US\",\n  \"type\": \"phoneScreenshots\",\n  \"ids\": [\n    \"{{imageId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Image bytes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/images/:imageId/content",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "images",
+                ":imageId",
+                "content"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                },
+                {
+                  "key": "imageId",
+                  "value": "{{imageId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete image",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/images/:imageId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "images",
+                ":imageId"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                },
+                {
+                  "key": "imageId",
+                  "value": "{{imageId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Google Play: images",
+      "description": "",
+      "item": [
+        {
+          "name": "Diff images",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/play/images/diff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "images",
+                "diff"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nReturns `{ groups }` comparing draft images with live ones per locale and type.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Push images",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/play/images/push",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "play",
+                "images",
+                "push"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\n⚠️ **Writes to the live store.** Review the matching `/diff` first. `confirm` is `false` in this example so an accidental send is refused (400); set it to `true` to push. A snapshot of the live listing is taken before anything is written, and nothing is ever submitted for review.\n\nThe snapshot holds live image metadata only; image bytes cannot be restored from it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\",\n  \"confirm\": false,\n  \"runId\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "App Store Connect: images",
+      "description": "Screenshots and other placements through Apple's App Asset Library.",
+      "item": [
+        {
+          "name": "Placement groups",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asc/images/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asc",
+                "images",
+                "groups"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nScreenshot device groups, product page header, search results and universal asset, from Apple reference data. Use a group's key as `group` when uploading.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Diff images",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asc/images/diff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asc",
+                "images",
+                "diff"
+              ]
+            },
+            "description": "**Minimum role:** viewer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Push images",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asc/images/push",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asc",
+                "images",
+                "push"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\n⚠️ **Writes to the live store.** Review the matching `/diff` first. `confirm` is `false` in this example so an accidental send is refused (400); set it to `true` to push. A snapshot of the live listing is taken before anything is written, and nothing is ever submitted for review.\n\nReturns `{ snapshotId, results, partial }`. The snapshot is restorable with **Restore images**.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\",\n  \"confirm\": false,\n  \"runId\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Restore images from snapshot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/asc/images/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asc",
+                "images",
+                "restore"
+              ]
+            },
+            "description": "**Minimum role:** editor\n\n⚠️ **Writes to the live store.** Puts the placements from an image snapshot back. The current placements are snapshotted first, so the restore can be undone. `confirm: true` is required.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"{{appId}}\",\n  \"snapshotId\": \"{{snapshotId}}\",\n  \"confirm\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Snapshots and push runs",
+      "description": "",
+      "item": [
+        {
+          "name": "List snapshots",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/snapshots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "snapshots"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nMetadata only: `id`, `store`, `kind`, `takenAt`, `locales`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const j = pm.response.json();",
+                  "  if (j[0]) pm.collectionVariables.set('snapshotId', j[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restore snapshot to drafts",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/snapshots/:snapshotId/restore-to-drafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "snapshots",
+                ":snapshotId",
+                "restore-to-drafts"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                },
+                {
+                  "key": "snapshotId",
+                  "value": "{{snapshotId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** editor\n\nLoads a text snapshot into the drafts. Nothing is pushed."
+          },
+          "response": []
+        },
+        {
+          "name": "List push runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/pushes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "pushes"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer"
+          },
+          "response": []
+        },
+        {
+          "name": "Get push run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/apps/:appId/pushes/:runId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                ":appId",
+                "pushes",
+                ":runId"
+              ],
+              "variable": [
+                {
+                  "key": "appId",
+                  "value": "{{appId}}"
+                },
+                {
+                  "key": "runId",
+                  "value": "{{runId}}"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\n`{ status: running|done|failed, steps: [{ label, at }], summary }`. A run silent for 3 minutes reads as failed."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "description": "",
+      "item": [
+        {
+          "name": "Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "summary"
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nPer-app coverage by locale, drift, last sync."
+          },
+          "response": []
+        },
+        {
+          "name": "Activity log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/activity?limit=200",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "200",
+                  "description": "Default 200"
+                }
+              ]
+            },
+            "description": "**Minimum role:** viewer\n\nAudit log, newest first."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "auth-email (Send Email hook)",
+      "description": "A separate Edge Function, called by **Supabase Auth**, not by users. It sends sign-up, sign-in, recovery, invite and email-change codes through Resend.\n\nRequests are signed with the Standard Webhooks scheme. The pre-request script signs the body with the `sendEmailHookSecret` variable (`v1,whsec_...`), so you can test it locally. **It sends a real email** when `RESEND_API_KEY` is set.",
+      "item": [
+        {
+          "name": "Send email (signed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "webhook-id",
+                "value": "{{webhookId}}"
+              },
+              {
+                "key": "webhook-timestamp",
+                "value": "{{webhookTimestamp}}"
+              },
+              {
+                "key": "webhook-signature",
+                "value": "{{webhookSignature}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authEmailUrl}}",
+              "host": [
+                "{{authEmailUrl}}"
+              ],
+              "path": []
+            },
+            "description": "`email_action_type`: `signup`, `invite`, `magiclink`, `recovery`, `email_change`, `email`, `reauthentication`. For `email_change` also send `user.new_email` and `email_data.token_new`. Returns `{}` on success, or `{ error: { http_code, message } }`.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user\": {\n    \"email\": \"you@example.com\"\n  },\n  \"email_data\": {\n    \"token\": \"123456\",\n    \"token_hash\": \"x\",\n    \"email_action_type\": \"signup\",\n    \"redirect_to\": \"\",\n    \"site_url\": \"\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = pm.collectionVariables.get('sendEmailHookSecret') || pm.environment.get('sendEmailHookSecret') || '';",
+                  "const id = 'msg_' + Date.now();",
+                  "const ts = Math.floor(Date.now() / 1000).toString();",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const key = CryptoJS.enc.Base64.parse(secret.replace(/^v1,/, '').replace(/^whsec_/, ''));",
+                  "const sig = CryptoJS.HmacSHA256(id + '.' + ts + '.' + body, key).toString(CryptoJS.enc.Base64);",
+                  "pm.variables.set('webhookId', id);",
+                  "pm.variables.set('webhookTimestamp', ts);",
+                  "pm.variables.set('webhookSignature', 'v1,' + sig);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
