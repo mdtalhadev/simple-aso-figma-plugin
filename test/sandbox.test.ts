@@ -96,7 +96,7 @@ describe('sandbox', () => {
   it('lists only frame-like nodes in the selection, with tags', async () => {
     nodes.get('1:1')!.setSharedPluginData(TAG_NAMESPACE, TAG_KEY, JSON.stringify(TAG));
     const r = await call('getSelection');
-    assert.deepEqual(r.res.frames, [{ id: '1:1', name: 'Frame 1:1', w: 1080, h: 1920, x: 10, y: 20, tag: TAG }]);
+    assert.deepEqual(r.res.frames, [{ id: '1:1', name: 'Frame 1:1', w: 1080, h: 1920, x: 10, y: 20, tags: [TAG] }], 'a pre-version-3 single tag still reads');
     box.sendSelection();
     assert.deepEqual(sent[sent.length - 1].m, { v: PROTOCOL_VERSION, event: 'selection', frames: r.res.frames });
   });
@@ -115,6 +115,15 @@ describe('sandbox', () => {
     assert.equal((await call('export', { nodes: [{ id: '1:1', scale: 9 }] })).ok, false);
     assert.equal((await call('export', { nodes: [] })).ok, false);
     assert.equal(sent.filter((s) => s.m.event).length, 0);
+  });
+
+  it('keeps one tag per app: tagging for one app keeps the other app’s tag', async () => {
+    const IOS_TAG = { ...TAG, appId: 'ios1', store: 'asc' as const, type: 'APP_SCREENSHOT', group: 'APP_IPHONE_69' };
+    await call('tag', { nodeId: '1:1', tag: TAG });
+    await call('tag', { nodeId: '1:1', tag: IOS_TAG });
+    await call('tag', { nodeId: '1:1', tag: { ...TAG, position: 3 } });
+    assert.deepEqual((await call('getSelection')).res.frames[0].tags, [IOS_TAG, { ...TAG, position: 3 }]);
+    assert.deepEqual((await call('findTagged', { appIds: ['ios1'] })).res.frames.map((f: any) => f.tags), [[IOS_TAG]], 'only the asked apps’ tags');
   });
 
   it('tags, finds by app and untags frames', async () => {

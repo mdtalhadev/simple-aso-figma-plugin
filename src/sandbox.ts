@@ -8,6 +8,9 @@ import {
   type FrameInfo, type PluginEvent, type Reply, type Requests, type RequestType, type SlotTag,
 } from './protocol.ts';
 import { createScaffold } from './scaffold.ts';
+import { parseTag, readTags, writeTags } from './tags.ts';
+
+export { parseTag, readTags, writeTags };
 
 export const PRODUCT_NAME = 'Simple ASO';
 export const UI_SIZE = { width: 360, height: 600 };
@@ -36,30 +39,14 @@ export function isFrameLike(n: BaseNode | null | undefined): n is FrameLike {
 
 const str = (x: unknown, max = 200): x is string => typeof x === 'string' && x.length > 0 && x.length <= max;
 
-// Checks a slot tag's shape. Returns null when it isn't one.
-export function parseTag(x: unknown): SlotTag | null {
-  if (!x || typeof x !== 'object') return null;
-  const t = x as Record<string, unknown>;
-  if (!str(t.appId) || (t.store !== 'play' && t.store !== 'asc') || !str(t.type) || !str(t.locale, 40)) return null;
-  if (typeof t.group !== 'string' || t.group.length > 200) return null; // Play slots have no group: ''
-  if (t.position !== null && !(Number.isInteger(t.position) && (t.position as number) >= 0)) return null;
-  return { appId: t.appId, store: t.store, type: t.type, group: t.group, locale: t.locale, position: t.position as number | null };
-}
-
-export function readTag(n: BaseNode): SlotTag | undefined {
-  const raw = n.getSharedPluginData(TAG_NAMESPACE, TAG_KEY);
-  if (!raw) return undefined;
-  try { return parseTag(JSON.parse(raw)) ?? undefined; } catch { return undefined; }
-}
-
 export function frameInfo(n: FrameLike): FrameInfo {
   const info: FrameInfo = {
     id: n.id, name: n.name,
     w: Math.round(n.width), h: Math.round(n.height),
     x: Math.round(n.absoluteTransform[0][2]), y: Math.round(n.absoluteTransform[1][2]),
   };
-  const tag = readTag(n);
-  if (tag) info.tag = tag;
+  const tags = readTags(n);
+  if (tags.length) info.tags = tags;
   return info;
 }
 
@@ -135,10 +122,10 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     },
     async tag(req) {
       const node = await frame(req?.nodeId);
-      if (req.tag === null) { node.setSharedPluginData(TAG_NAMESPACE, TAG_KEY, ''); return {}; }
+      if (req.tag === null) { writeTags(node, []); return {}; }
       const tag = parseTag(req.tag);
       if (!tag) throw new PluginError('Invalid slot tag.');
-      node.setSharedPluginData(TAG_NAMESPACE, TAG_KEY, JSON.stringify(tag));
+      writeTags(node, [...readTags(node).filter((t) => t.appId !== tag.appId), tag]); // one tag per app
       return {};
     },
     async findTagged(req) {
@@ -147,7 +134,12 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
       const wanted = new Set(ids as string[]);
       await figma.loadAllPagesAsync(); // dynamic-page: other pages aren't loaded until asked
       const nodes = figma.root.findAllWithCriteria({ types: FRAME_TYPES, sharedPluginData: { namespace: TAG_NAMESPACE, keys: [TAG_KEY] } });
-      return { frames: nodes.map(frameInfo).filter((f) => f.tag && wanted.has(f.tag.appId)) };
+      const frames: FrameInfo[] = [];
+      for (const f of nodes.map(frameInfo)) {
+        const tags = (f.tags ?? []).filter((t) => wanted.has(t.appId));
+        if (tags.length) frames.push({ ...f, tags });
+      }
+      return { frames };
     },
     scaffold: (req) => scaffold.scaffold(req),
     generate: (req, requestId) => scaffold.generate(req, requestId),

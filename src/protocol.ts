@@ -9,11 +9,13 @@
 //                     event.data.pluginMessage
 // The page learns the pluginId from its own URL: the sandbox opens <web app>/figma-plugin?pid=<figma.pluginId>.
 
-export const PROTOCOL_VERSION = 2; // 2: scaffold, generate, addLanguages, copyToAll (step 8)
+export const PROTOCOL_VERSION = 3; // 2: scaffold, generate, addLanguages, copyToAll (step 8). 3: a frame has `tags`, one per app (step 9)
 export const FIGMA_ORIGIN = 'https://www.figma.com';
 
-// The hidden tag on a frame: setSharedPluginData('simpleaso', 'slot', JSON). Shared (not private) data so it
-// survives the move from the development plugin id to the published one.
+// The hidden tags on a frame: setSharedPluginData('simpleaso', 'slot', JSON array of SlotTag), at most one per app,
+// so a frame sent to an iOS and an Android app remembers both. (Before version 3 it held one SlotTag object; the
+// sandbox still reads that.) Shared (not private) data so it survives the move from the development plugin id to the
+// published one.
 export const TAG_NAMESPACE = 'simpleaso';
 export const TAG_KEY = 'slot';
 export interface SlotTag { appId: string; store: 'play' | 'asc'; type: string; group: string; locale: string; position: number | null }
@@ -28,7 +30,7 @@ export interface ScaffoldInfo { pageId: string; name: string; appIds: string[]; 
 export const PAGE_KEY = 'page';
 export const SECTION_KEY = 'section';
 
-export interface FrameInfo { id: string; name: string; w: number; h: number; x: number; y: number; tag?: SlotTag }
+export interface FrameInfo { id: string; name: string; w: number; h: number; x: number; y: number; tags?: SlotTag[] }
 
 // Each request type and the result it resolves with.
 export interface Requests {
@@ -41,7 +43,9 @@ export interface Requests {
   getSelection: { req: Record<string, never>; res: { frames: FrameInfo[] } };
   // Streams one 'exported' event per node, then resolves with how many were sent.
   export: { req: { nodes: { id: string; scale: number }[] }; res: { count: number } };
+  // Sets the frame's tag for tag.appId (its tags for other apps stay). null removes all of the frame's tags.
   tag: { req: { nodeId: string; tag: SlotTag | null }; res: Record<string, never> };
+  // Every frame in the file with a tag for one of these apps (on any page). Its `tags` keep only those apps' tags.
   findTagged: { req: { appIds: string[] }; res: { frames: FrameInfo[] } };
   // The Simple ASO page for exactly these apps, if there is one.
   scaffold: { req: { appIds: string[] }; res: { page: ScaffoldInfo | null } };
