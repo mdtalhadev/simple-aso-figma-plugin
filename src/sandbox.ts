@@ -7,6 +7,7 @@ import {
   PROTOCOL_VERSION, TAG_KEY, TAG_NAMESPACE,
   type FrameInfo, type PluginEvent, type Reply, type Requests, type RequestType, type SlotTag,
 } from './protocol.ts';
+import { createScaffold } from './scaffold.ts';
 
 export const PRODUCT_NAME = 'Simple ASO';
 export const UI_SIZE = { width: 360, height: 600 };
@@ -79,6 +80,8 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     return n;
   }
 
+  const scaffold = createScaffold(figma, (requestId, done, total, label) => send({ v: PROTOCOL_VERSION, event: 'progress', requestId, done, total, label }));
+
   const handlers: Handlers = {
     async hello() {
       return { version: PROTOCOL_VERSION, fileKey: figma.fileKey ?? null, editorType: figma.editorType };
@@ -146,6 +149,10 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
       const nodes = figma.root.findAllWithCriteria({ types: FRAME_TYPES, sharedPluginData: { namespace: TAG_NAMESPACE, keys: [TAG_KEY] } });
       return { frames: nodes.map(frameInfo).filter((f) => f.tag && wanted.has(f.tag.appId)) };
     },
+    scaffold: (req) => scaffold.scaffold(req),
+    generate: (req, requestId) => scaffold.generate(req, requestId),
+    addLanguages: (req, requestId) => scaffold.addLanguages(req, requestId),
+    copyToAll: (req) => scaffold.copyToAll(req),
   };
 
   // The selected frames. A selected section or group stands for the frames inside it (not frames nested inside
