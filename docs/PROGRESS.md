@@ -2,11 +2,16 @@
 
 The current state of the Figma plugin build. Update it at the end of every step. "Backend" means the repo `../uploading_to google_asc`.
 
-**Next action:** spec step 5 in the backend web app.
-- Move the App Store size-to-slot matcher out of the ZIP import (`src/lib/importImages.ts`, `pickAscGroup`) into `src/lib/slots.ts`, and add the Google Play slot rules.
-- Add the frame-name parser (`platform/device/locale/position`, see the spec's Schema section), with unit tests.
-- Build the `/figma-plugin` page shell: Connect (`pair/start` → open `/connect-figma?code=` → poll every 2 s), then a team, app and language picker from `GET /plugin/context`. It runs inside the plugin window and talks to the sandbox over `postMessage`. The token is stored by the sandbox (`figma.clientStorage`), not by the page.
-- Open question for this step: how a page loaded in the plugin iframe opens `/connect-figma` in the user's browser. Probably the sandbox calls `figma.openExternal(url)`, so add a message for it to the protocol.
+**Next action:** spec step 6, in **this repo**: the plugin itself.
+- `manifest.json`: `editorType ["figma"]`, `documentAccess "dynamic-page"`, `networkAccess.allowedDomains` = web app domain + Supabase functions domain, `devAllowedDomains` = `http://localhost:3000` and `http://localhost:8080`, plus a `reasoning` line. Check the manifest fields against Figma's manifest docs first: they were **not** verified yet.
+- `src/protocol.ts`: a copy of the backend's `src/lib/figmaProtocol.ts`.
+- `src/code.ts`, the sandbox:
+  - `figma.showUI('<script>location.href="<web app>/figma-plugin?pid=' + figma.pluginId + '"</script>', { width: 360, height: 600 })`
+  - answer every request in `Requests` (hello, token get/set/clear via `figma.clientStorage`, openExternal, resize, getSelection, export via `exportAsync` PNG at a scale streaming `exported` events, tag/findTagged via shared plugin data)
+  - send `selection` events on `selectionchange`
+  - reply with `figma.ui.postMessage(msg, { origin: WEB_ORIGIN })`
+- The web app origin: a build-time constant (dev: `http://localhost:3000`).
+- Build: TypeScript + esbuild to `dist/code.js`. Done when the dev plugin opens, connects to the local dev server, and lists the apps.
 
 **Supabase needs two migrations from branch `feat/plugin-auth`:** `20261204000000_plugin_tokens.sql` and `20261205000000_staged_images.sql`. The second needs Postgres 15 or later.
 
@@ -18,8 +23,8 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2 | backend | Wire plugin auth into `app.ts`: route allowlist, live role and app access check, `GET /plugin/context`, pair and token routes, audit | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `32f3ff7`. Not pushed |
 | 3 | backend | Staged uploads + `replace-slot` + cron cleanup of staged rows | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a1dba4c`. Not pushed |
 | 4 | backend | `/connect-figma` page, Settings → Connected plugins, docs + SRS FR-39 + Privacy text | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a0f4b93`. Not pushed. Not checked in a browser yet |
-| 5 | backend | Move the size matcher to `src/lib/slots.ts`, add the name parser, `/figma-plugin` page shell (Connect, app and language picker) | ⏳ Next | |
-| 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ⏳ | |
+| 5 | backend | Move the size matcher to `src/lib/slots.ts`, add the name parser, `/figma-plugin` page shell (Connect, app and language picker) | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `320ea33`. Not pushed. The page can't be tried end to end until step 6 |
+| 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ⏳ Next | |
 | 7 | both | Quick send end to end | ⏳ | |
 | 8 | both | Generate, Copy to all languages, Add missing languages | ⏳ | |
 | 9 | both | Sync with skip-unchanged | ⏳ | |
@@ -35,6 +40,9 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-04 | Git: a branch per step, local commits only; the user pushes and opens PRs | |
 | 2026-12-04 | Uploads go through the `api` Edge Function, never straight to Supabase Storage | Storage and tables deny browser access (backend invariant 5). The function checks size, format, slot limits, role and app access, and records `sha256` |
 | 2026-12-04 | Plugin calls need **editor** in the `X-Workspace` team, except `GET /plugin/context` (viewer), which reports `canUpload` per team so the picker can grey out viewer teams | A viewer can still connect and see their teams |
+| 2026-12-04 | Add `DELETE /plugin/token` (not in the spec): the plugin's Disconnect revokes its own token on the server | Forgetting the token locally isn't enough if a copy exists |
+| 2026-12-04 | `/connect-figma` can't be framed (`X-Frame-Options: DENY`, `frame-ancestors 'none'`) | Prevents clickjacking of Approve. `/figma-plugin` must stay frameable |
+| 2026-12-04 | Play tablet slots come only from a name or tag, never from size | The server accepts the same sizes for phone and tablet screenshots (320 to 3,840 px). The spec's "1,080 to 7,680" is only Google's recommendation |
 | 2026-12-04 | Add a `POST /plugin/pair/describe` route (not in the spec) | The approve page shows the plugin's label and expiry before the person clicks Approve |
 
 ## Step 1 details (for reference)
@@ -67,6 +75,20 @@ The current state of the Figma plugin build. Update it at the end of every step.
 - Settings → Security → Connected plugins: `src/components/settings/ConnectedPlugins.tsx`.
 - Images show "· from Figma" when they have a `source`. The Privacy Policy describes what the plugin stores.
 - Verified: typecheck, 122 web and 342 backend tests, `next build`. **Not checked in a browser yet.** The owner should try the approve page and Disconnect with `LOCAL_DEV=1`.
+
+## Step 5 details (for reference)
+
+- Shared logic in the backend's `src/lib/`:
+  - `slots.ts`: placements by size, Play rules, `slotMax`, `pickScale`, the 9:16 warning
+  - `frameName.ts`: `parseFrameName` and `frameName`
+  - `figmaProtocol.ts` and `figmaBridge.ts`: the page ↔ sandbox messages
+  - `pluginApi.ts`
+- Protocol transport (Figma docs, read 2026-12-04):
+  - The page sends `parent.postMessage({ pluginMessage, pluginId }, 'https://www.figma.com')`.
+  - The sandbox sends `figma.ui.postMessage(msg, { origin })`.
+  - The page reads `event.data.pluginMessage`, only from `window.parent`.
+- `figma.fileKey` is only available to private plugins, so `hello.fileKey` may be null.
+- Verified: 133 web and 343 backend tests pass, typecheck is clean, and `/figma-plugin` and `/connect-figma` return 200 on the dev server, with framing headers on `/connect-figma`.
 
 ## Already known about the backend
 

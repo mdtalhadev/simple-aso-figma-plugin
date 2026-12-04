@@ -2833,7 +2833,7 @@
     },
     {
       "name": "Figma plugin",
-      "description": "The Figma plugin's sign-in and context (SRS FR-39, `docs/FIGMA_PLUGIN.md`).\n\nTo try the pairing by hand: **Start pairing** (stores `pairCode` and `pairSecret`), then **Approve pairing** as the signed-in user, then **Poll pairing** (stores `pluginToken`). **Plugin context** runs as the plugin.\n\nA plugin token (`sap_…`) works only on `GET /plugin/context`, `POST /asc/images/groups`, `GET /apps/:appId/images`, `POST /apps/:appId/images` and `POST /apps/:appId/images/replace-slot`. Every other route answers 403 `forbidden_plugin`. In a team, the plugin needs the person's current role to be editor or higher, except for the context.",
+      "description": "The Figma plugin's sign-in and context (SRS FR-39, `docs/FIGMA_PLUGIN.md`).\n\nTo try the pairing by hand: **Start pairing** (stores `pairCode` and `pairSecret`), then **Approve pairing** as the signed-in user, then **Poll pairing** (stores `pluginToken`). **Plugin context** runs as the plugin.\n\nA plugin token (`sap_…`) works only on `GET /plugin/context`, `DELETE /plugin/token`, `POST /asc/images/groups`, `GET /apps/:appId/images`, `POST /apps/:appId/images` and `POST /apps/:appId/images/replace-slot`. Every other route answers 403 `forbidden_plugin`. In a team, the plugin needs the person's current role to be editor or higher, except for the context.",
       "item": [
         {
           "name": "Start pairing",
@@ -3031,6 +3031,35 @@
                 }
               ]
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Disconnect (plugin revokes itself)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pluginToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/plugin/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "plugin",
+                "token"
+              ]
+            },
+            "description": "**Minimum role:** viewer, **plugin token only**\n\nRevokes the token it is called with (the plugin's Disconnect button). Audit `plugin.revoke` in the personal team. Uses `{{pluginToken}}`."
           },
           "response": []
         },
