@@ -2,12 +2,11 @@
 
 The current state of the Figma plugin build. Update it at the end of every step. "Backend" means the repo `../uploading_to google_asc`.
 
-**Next action:** spec step 4 in the backend web app (`src/`).
-- A `/connect-figma?code=…` approval page: calls `POST /plugin/pair/describe` to show the device label, then `POST /plugin/pair/approve`.
-- Settings → Connected plugins: `GET /plugin/tokens`, Revoke with `DELETE /plugin/tokens/:id`, showing last use.
-- Show "from Figma" on images that have a `source`.
-- Privacy page text, and mark the SRS FR-39 status.
-- Work on backend branch `feat/plugin-auth` (or a new branch if it was merged). Read `src/lib/api.ts` and an existing Settings page first. The web app calls the API only through `src/lib/api.ts` (backend invariant 5).
+**Next action:** spec step 5 in the backend web app.
+- Move the App Store size-to-slot matcher out of the ZIP import (`src/lib/importImages.ts`, `pickAscGroup`) into `src/lib/slots.ts`, and add the Google Play slot rules.
+- Add the frame-name parser (`platform/device/locale/position`, see the spec's Schema section), with unit tests.
+- Build the `/figma-plugin` page shell: Connect (`pair/start` → open `/connect-figma?code=` → poll every 2 s), then a team, app and language picker from `GET /plugin/context`. It runs inside the plugin window and talks to the sandbox over `postMessage`. The token is stored by the sandbox (`figma.clientStorage`), not by the page.
+- Open question for this step: how a page loaded in the plugin iframe opens `/connect-figma` in the user's browser. Probably the sandbox calls `figma.openExternal(url)`, so add a message for it to the protocol.
 
 **Supabase needs two migrations from branch `feat/plugin-auth`:** `20261204000000_plugin_tokens.sql` and `20261205000000_staged_images.sql`. The second needs Postgres 15 or later.
 
@@ -18,8 +17,8 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 1 | backend | Migration + `core/pluginAuth.ts` (pairing start/approve/poll, token hash check, revoke) + tests | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commits `bb90b89` (code), `c804833` (docs). Not pushed |
 | 2 | backend | Wire plugin auth into `app.ts`: route allowlist, live role and app access check, `GET /plugin/context`, pair and token routes, audit | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `32f3ff7`. Not pushed |
 | 3 | backend | Staged uploads + `replace-slot` + cron cleanup of staged rows | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a1dba4c`. Not pushed |
-| 4 | backend | `/connect-figma` page, Settings → Connected plugins, docs + SRS FR-39 + Privacy text | ⏳ Next | |
-| 5 | backend | Move the size matcher to `src/lib/slots.ts`, add the name parser, `/figma-plugin` page shell (Connect, app and language picker) | ⏳ | |
+| 4 | backend | `/connect-figma` page, Settings → Connected plugins, docs + SRS FR-39 + Privacy text | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a0f4b93`. Not pushed. Not checked in a browser yet |
+| 5 | backend | Move the size matcher to `src/lib/slots.ts`, add the name parser, `/figma-plugin` page shell (Connect, app and language picker) | ⏳ Next | |
 | 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ⏳ | |
 | 7 | both | Quick send end to end | ⏳ | |
 | 8 | both | Generate, Copy to all languages, Add missing languages | ⏳ | |
@@ -61,6 +60,13 @@ The current state of the Figma plugin build. Update it at the end of every step.
 - Images now carry `source: { figmaFile, nodeId }` when sent by the plugin.
 - The server's `sha256` is the hash of the stored bytes, after the browser's `prepareImage` flatten. Sync must hash the same bytes it would upload.
 - Tests: `backend/test/stagedImages.test.ts`, the contract cases, and the last test in `pluginRoutes.test.ts`. Full suite: 342 backend and 120 web tests passing.
+
+## Step 4 details (for reference)
+
+- `/connect-figma?code=…` (`src/app/connect-figma/page.tsx`) sits outside the app shell on purpose. A signed-out visitor's code is kept in `localStorage` for 10 minutes (`src/lib/connectFigma.ts`), and the login page's redirects return them there after sign-in.
+- Settings → Security → Connected plugins: `src/components/settings/ConnectedPlugins.tsx`.
+- Images show "· from Figma" when they have a `source`. The Privacy Policy describes what the plugin stores.
+- Verified: typecheck, 122 web and 342 backend tests, `next build`. **Not checked in a browser yet.** The owner should try the approve page and Disconnect with `LOCAL_DEV=1`.
 
 ## Already known about the backend
 
