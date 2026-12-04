@@ -2,12 +2,14 @@
 
 The current state of the Figma plugin build. Update it at the end of every step. "Backend" means the repo `../uploading_to google_asc`.
 
-**Next action:** spec step 3 in the backend.
-- Uploads with `?staged=<importId>` add rows that don't count toward slot limits and are hidden from the web app (new column `app_images.staged_import`, plus `app_images.source`).
-- `POST /apps/:appId/images/replace-slot { locale, type, group, importId, ids }` swaps a slot in one transaction, then deletes the old files. Audit `plugin.import` in that team.
-- The existing cron deletes staged rows older than 24 hours.
-- Add `replace-slot` to the allowlist in `core/pluginAccess.ts`.
-- Work on backend branch `feat/plugin-auth` (or a new branch if it was merged).
+**Next action:** spec step 4 in the backend web app (`src/`).
+- A `/connect-figma?code=…` approval page: calls `POST /plugin/pair/describe` to show the device label, then `POST /plugin/pair/approve`.
+- Settings → Connected plugins: `GET /plugin/tokens`, Revoke with `DELETE /plugin/tokens/:id`, showing last use.
+- Show "from Figma" on images that have a `source`.
+- Privacy page text, and mark the SRS FR-39 status.
+- Work on backend branch `feat/plugin-auth` (or a new branch if it was merged). Read `src/lib/api.ts` and an existing Settings page first. The web app calls the API only through `src/lib/api.ts` (backend invariant 5).
+
+**Supabase needs two migrations from branch `feat/plugin-auth`:** `20261204000000_plugin_tokens.sql` and `20261205000000_staged_images.sql`. The second needs Postgres 15 or later.
 
 ## Steps
 
@@ -15,8 +17,8 @@ The current state of the Figma plugin build. Update it at the end of every step.
 |---|---|---|---|---|
 | 1 | backend | Migration + `core/pluginAuth.ts` (pairing start/approve/poll, token hash check, revoke) + tests | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commits `bb90b89` (code), `c804833` (docs). Not pushed |
 | 2 | backend | Wire plugin auth into `app.ts`: route allowlist, live role and app access check, `GET /plugin/context`, pair and token routes, audit | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `32f3ff7`. Not pushed |
-| 3 | backend | Staged uploads + `replace-slot` + cron cleanup of staged rows | ⏳ Next | |
-| 4 | backend | `/connect-figma` page, Settings → Connected plugins, docs + SRS FR-39 + Privacy text | ⏳ | |
+| 3 | backend | Staged uploads + `replace-slot` + cron cleanup of staged rows | ✅ Done 2026-12-04 | branch `feat/plugin-auth`, commit `a1dba4c`. Not pushed |
+| 4 | backend | `/connect-figma` page, Settings → Connected plugins, docs + SRS FR-39 + Privacy text | ⏳ Next | |
 | 5 | backend | Move the size matcher to `src/lib/slots.ts`, add the name parser, `/figma-plugin` page shell (Connect, app and language picker) | ⏳ | |
 | 6 | plugin | Manifest, sandbox, shim, protocol; selection + export + token storage | ⏳ | |
 | 7 | both | Quick send end to end | ⏳ | |
@@ -51,6 +53,14 @@ The current state of the Figma plugin build. Update it at the end of every step.
 - `GET /plugin/context` returns `{ email, label, teams: [{ workspaceId, name, role, personal, canUpload }], workspaceId, role, canUpload, apps: [{ id, store, displayName, packageOrBundleId, iconUrl, languages }] }`. `languages` is the union of draft and live locales. There is no "primary language" field yet: Generate's default base language needs one, or it picks `en-US` or the first language.
 - Tests: `backend/test/pluginRoutes.test.ts` (HTTP, Postgres via PGlite). Full suite: 332 backend and 120 web tests passing.
 - Docs updated: backend `docs/API.md`, `ARCHITECTURE.md`, `FIGMA_PLUGIN.md`, and the Postman "Figma plugin" folder (copied to `docs/postman/` here too, so keep both in sync).
+
+## Step 3 details (for reference)
+
+- Sending a slot: pick an `importId` (uuid), upload each frame with `?staged=<importId>&figmaFile=&nodeId=`, then `POST /apps/:appId/images/replace-slot { locale, type, group?, importId, ids }` with the ids in display order. It's all or nothing: 409 `STAGED_NOT_FOUND` if any id isn't a staged image of that import and slot. If an upload fails, don't call replace-slot; the slot keeps its old drafts.
+- Staged rows are hidden from `GET /apps/:appId/images`, diffs and pushes, and don't count toward the slot limit (only inside their own import). `/cron/sync` deletes them after 24 hours.
+- Images now carry `source: { figmaFile, nodeId }` when sent by the plugin.
+- The server's `sha256` is the hash of the stored bytes, after the browser's `prepareImage` flatten. Sync must hash the same bytes it would upload.
+- Tests: `backend/test/stagedImages.test.ts`, the contract cases, and the last test in `pluginRoutes.test.ts`. Full suite: 342 backend and 120 web tests passing.
 
 ## Already known about the backend
 
