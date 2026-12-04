@@ -127,6 +127,18 @@ describe('sandbox', () => {
   });
 });
 
+describe('selection of sections and groups', () => {
+  it('lists the frames inside a selected section or group, once each, and not frames inside frames', async () => {
+    const inner = fakeNode('2:1');
+    const outer = { ...fakeNode('2:2'), children: [inner] };
+    const group = { id: '3:1', type: 'GROUP', children: [nodes.get('1:2')!, nodes.get('1:3')!] };
+    const section = { id: '4:1', type: 'SECTION', children: [outer, group, nodes.get('1:1')!] };
+    selection = [section as any, nodes.get('1:1')!];
+    const r = await call('getSelection');
+    assert.deepEqual(r.res.frames.map((f: any) => f.id), ['2:2', '1:2', '1:1']);
+  });
+});
+
 describe('parseTag', () => {
   it('accepts a valid tag and drops extra fields', () => {
     assert.deepEqual(parseTag({ ...TAG, extra: 1 }), TAG);

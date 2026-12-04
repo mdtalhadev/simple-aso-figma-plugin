@@ -148,8 +148,17 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     },
   };
 
+  // The selected frames. A selected section or group stands for the frames inside it (not frames nested inside
+  // frames: those are part of their parent's picture). At most MAX_EXPORT, in no particular order.
   function selection(): FrameInfo[] {
-    return figma.currentPage.selection.filter(isFrameLike).map(frameInfo);
+    const found = new Map<string, FrameLike>();
+    const walk = (n: SceneNode) => {
+      if (found.size >= MAX_EXPORT) return;
+      if (isFrameLike(n)) found.set(n.id, n);
+      else if (n.type === 'SECTION' || n.type === 'GROUP') n.children.forEach(walk);
+    };
+    figma.currentPage.selection.forEach(walk);
+    return [...found.values()].map(frameInfo);
   }
 
   async function onMessage(msg: unknown, props: { origin: string } | undefined) {
