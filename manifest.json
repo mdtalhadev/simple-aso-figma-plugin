@@ -1,5 +1,5 @@
 {
-  "name": "Simple ASO",
+  "name": "AppCrest",
   "id": "simple-aso-dev",
   "api": "1.0.0",
   "main": "dist/code.js",
@@ -16,6 +16,6 @@
       "http://localhost:8080",
       "ws://localhost:3000"
     ],
-    "reasoning": "The plugin window is the Simple ASO web app page, which sends the frames you choose to your Simple ASO account through its API. Nothing is sent anywhere else."
+    "reasoning": "The plugin window is the AppCrest web app page, which sends the frames you choose to your AppCrest account through its API. Nothing is sent anywhere else."
   }
 }

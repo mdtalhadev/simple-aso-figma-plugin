@@ -1,11 +1,11 @@
-# Simple ASO Figma plugin: start here
+# AppCrest Figma plugin: start here
 
-This repo is the **Figma plugin** for Simple ASO. It turns store screenshots designed in Figma into **image drafts** in the Simple ASO web app, for every language, in one action. Read this file first in every new session, then `docs/PROGRESS.md`.
+This repo is the **Figma plugin** for AppCrest. It turns store screenshots designed in Figma into **image drafts** in the AppCrest web app, for every language, in one action. Read this file first in every new session, then `docs/PROGRESS.md`.
 
 ## Read in this order
 
 1. `docs/PROGRESS.md`: what is built, what's next, and decisions that **override** the spec. Always current.
-2. `docs/Simple ASO Figma plugin — spec.md`: the full product spec (flows, slot rules, backend changes, build order).
+2. `docs/AppCrest Figma plugin — spec.md`: the full product spec (flows, slot rules, backend changes, build order).
 3. `../uploading_to google_asc/docs/FIGMA_PLUGIN.md`: the backend side (pairing, tokens, route status).
 4. `docs/postman/`: the existing backend API as a Postman collection. Plugin routes are not in it yet.
 

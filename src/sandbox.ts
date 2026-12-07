@@ -13,7 +13,7 @@ import { parseTag, readTags, writeTags } from './tags.ts';
 
 export { parseTag, readTags, writeTags };
 
-export const PRODUCT_NAME = 'Simple ASO';
+export const PRODUCT_NAME = 'AppCrest';
 export const UI_SIZE = { width: 360, height: 600 };
 export const TOKEN_KEY = 'token'; // figma.clientStorage key
 export const MAX_EXPORT = 500; // nodes per export request

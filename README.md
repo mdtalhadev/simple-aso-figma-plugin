@@ -1,8 +1,10 @@
-# Simple ASO Figma plugin
+# AppCrest Figma plugin
 
-A Figma plugin that sends store screenshots designed in Figma to Simple ASO as **image drafts**, for every language, in one action. Users review and push them to Google Play and the App Store from the Simple ASO web app. The plugin itself never writes to a store.
+> Formerly **Simple ASO**. The plugin id, the frame tag namespace `simpleaso`, and the package and repository names keep the old name on purpose (see `docs/PROGRESS.md`, 2026-12-07).
 
-- Spec: [docs/Simple ASO Figma plugin — spec.md](docs/Simple%20ASO%20Figma%20plugin%20—%20spec.md)
+A Figma plugin that sends store screenshots designed in Figma to AppCrest as **image drafts**, for every language, in one action. Users review and push them to Google Play and the App Store from the AppCrest web app. The plugin itself never writes to a store.
+
+- Spec: [docs/AppCrest Figma plugin — spec.md](docs/AppCrest%20Figma%20plugin%20—%20spec.md)
 - Build status and decisions: [docs/PROGRESS.md](docs/PROGRESS.md)
 - Backend side (in the web app repo): `docs/FIGMA_PLUGIN.md`
 - Backend API (Postman): [docs/postman/](docs/postman/)
@@ -14,7 +16,7 @@ A Figma plugin that sends store screenshots designed in Figma to Simple ASO as *
 | `src/code.ts` | Entry point. Opens the plugin window on the hosted `/figma-plugin` page and wires up `sandbox.ts` |
 | `src/sandbox.ts` | Answers the page's requests: token storage, selection, PNG export, tags, opening the approval page |
 | `src/tags.ts` | A frame's hidden slot tags, one per app |
-| `src/scaffold.ts` | Generate, Add missing languages, Copy to all languages: the Simple ASO page and its language sections |
+| `src/scaffold.ts` | Generate, Add missing languages, Copy to all languages: the AppCrest page and its language sections |
 | `src/protocol.ts` | The message types. **A copy of the backend's `src/lib/figmaProtocol.ts`**: `npm run check:protocol` compares them |
 | `scripts/build.mjs` | Bundles `dist/code.js` and writes `manifest.json` |
 | `test/` | Unit tests with a fake `figma` object (`node --test`) |

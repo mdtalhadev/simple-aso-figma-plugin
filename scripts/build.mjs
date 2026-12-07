@@ -26,7 +26,7 @@ const API_ORIGIN = origin('API_ORIGIN', env('API_ORIGIN', 'http://localhost:8080
 const PLUGIN_ID = env('PLUGIN_ID', 'simple-aso-dev');
 const outDir = prod ? 'release' : '.';
 
-const reasoning = 'The plugin window is the Simple ASO web app page, which sends the frames you choose to your Simple ASO account '
+const reasoning = 'The plugin window is the AppCrest web app page, which sends the frames you choose to your AppCrest account '
   + 'through its API. Nothing is sent anywhere else.';
 // Docs (developers.figma.com/docs/plugins/manifest): devAllowedDomains is for local servers and only applies
 // to development plugins; a release lists the real domains.
@@ -35,7 +35,7 @@ const networkAccess = prod
   : { allowedDomains: ['none'], devAllowedDomains: [WEB_ORIGIN, API_ORIGIN, WEB_ORIGIN.replace(/^http/, 'ws')], reasoning };
 
 const manifest = {
-  name: 'Simple ASO',
+  name: 'AppCrest',
   id: PLUGIN_ID,
   api: '1.0.0',
   main: 'dist/code.js',

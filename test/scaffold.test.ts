@@ -45,7 +45,7 @@ const FG: GenSlot = { appId: 'play', store: 'play', type: 'featureGraphic', grou
 const IPHONE: GenSlot = { appId: 'ios', store: 'asc', type: 'APP_SCREENSHOT', group: 'APP_IPHONE_69', device: 'iphone', label: 'iPhone', width: 1320, height: 2868, count: 2, numbered: true };
 const APPS = ['play', 'ios'];
 const gen = (sections = [{ locale: 'de-DE', slots: [0, 1] }, { locale: 'en-US', slots: [0, 1, 2] }]) =>
-  sc.generate({ pageName: 'Simple ASO · Acme', appIds: APPS, baseLocale: 'en-US', slots: [PHONE, FG, IPHONE], sections }, 7);
+  sc.generate({ pageName: 'AppCrest · Acme', appIds: APPS, baseLocale: 'en-US', slots: [PHONE, FG, IPHONE], sections }, 7);
 const page = () => root.children.find((p) => p.getSharedPluginData(TAG_NAMESPACE, 'page'))!;
 const frames = (locale: string) => page().children.find((s) => s.name === locale)!.children;
 const tag = (n: Node) => JSON.parse(n.getSharedPluginData(TAG_NAMESPACE, TAG_KEY))[0];
@@ -98,7 +98,7 @@ describe('scaffold and addLanguages', () => {
     assert.deepEqual(await sc.scaffold({ appIds: APPS }), { page: null });
     await gen();
     const s = await sc.scaffold({ appIds: ['ios', 'play'] });
-    assert.deepEqual([s.page!.name, s.page!.baseLocale, s.page!.slots.length], ['Simple ASO · Acme', 'en-US', 3]);
+    assert.deepEqual([s.page!.name, s.page!.baseLocale, s.page!.slots.length], ['AppCrest · Acme', 'en-US', 3]);
     const r = await sc.addLanguages({ appIds: APPS, sections: [{ locale: 'de-DE', slots: [0] }, { locale: 'fr-FR', slots: [1] }] }, 2);
     assert.deepEqual([r.added, r.frames, r.page.locales], [['fr-FR'], 1, ['en-US', 'de-DE', 'fr-FR']]);
     const [, de, fr] = page().children;

@@ -53,11 +53,11 @@ export interface Requests {
   tag: { req: { nodeId: string; tag: SlotTag | null }; res: Record<string, never> };
   // Every frame in the file with a tag for one of these apps (on any page). Its `tags` keep only those apps' tags.
   findTagged: { req: { appIds: string[] }; res: { frames: FrameInfo[] } };
-  // The Simple ASO page for exactly these apps, if there is one.
+  // The AppCrest page for exactly these apps, if there is one.
   scaffold: { req: { appIds: string[] }; res: { page: ScaffoldInfo | null } };
   // Creates the page with one section per language (refused if the page exists), without switching to it. Streams 'progress'.
   generate: { req: { pageName: string; appIds: string[]; baseLocale: string; slots: GenSlot[]; sections: GenSection[] }; res: { page: ScaffoldInfo; frames: number } };
-  // Switches Figma to the Simple ASO page for exactly these apps and zooms to its first section. Generate itself
+  // Switches Figma to the AppCrest page for exactly these apps and zooms to its first section. Generate itself
   // stays on the current page, so the person decides when to go there.
   openScaffold: { req: { appIds: string[] }; res: Record<string, never> };
   // Adds sections for languages the page doesn't have yet, with the page's own slots. Streams 'progress'.
