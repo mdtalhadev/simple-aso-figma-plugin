@@ -55,7 +55,7 @@ describe('generate', () => {
     const r = await gen();
     assert.equal(r.frames, 4 + 6);
     assert.deepEqual(r.page.locales, ['en-US', 'de-DE']);
-    assert.equal(current, page());
+    assert.equal(current, null, 'Generate stays on the current page');
     assert.deepEqual(frames('en-US').map((f) => f.name), ['android/phone/en-US/01', 'android/phone/en-US/02', 'android/phone/en-US/03', 'android/feature/en-US', 'ios/iphone/en-US/01', 'ios/iphone/en-US/02']);
     assert.equal(frames('de-DE').map((f) => f.name).pop(), 'android/feature/de-DE');
     const f = frames('en-US')[4];
@@ -127,5 +127,14 @@ describe('copyToAll', () => {
     assert.deepEqual(frames('de-DE')[0].fills, ['blue']);
     assert.ok(!frames('en-US')[0].children.some((c) => c.parent !== frames('en-US')[0]), 'the base frame keeps its own children');
     assert.equal(frames('en-US')[0].children.length, 2);
+  });
+});
+
+describe('openScaffold', () => {
+  it('switches to the page for these apps, and refuses when there is none', async () => {
+    await assert.rejects(sc.openScaffold({ appIds: APPS }), /Use Generate first/);
+    await gen();
+    await sc.openScaffold({ appIds: ['ios', 'play'] });
+    assert.equal(current, page());
   });
 });

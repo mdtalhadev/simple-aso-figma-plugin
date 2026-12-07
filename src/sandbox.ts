@@ -148,6 +148,7 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     generate: (req, requestId) => scaffold.generate(req, requestId),
     addLanguages: (req, requestId) => scaffold.addLanguages(req, requestId),
     copyToAll: (req) => scaffold.copyToAll(req),
+    openScaffold: (req) => scaffold.openScaffold(req),
     makeSizes: (req, requestId) => makeSizes(req, requestId),
   };
 
