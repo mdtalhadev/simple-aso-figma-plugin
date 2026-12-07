@@ -10,6 +10,7 @@
 // The page learns the pluginId from its own URL: the sandbox opens <web app>/figma-plugin?pid=<figma.pluginId>.
 
 export const PROTOCOL_VERSION = 3; // 2: scaffold, generate, addLanguages, copyToAll (step 8). 3: a frame has `tags`, one per app (step 9)
+// makeSizes was added to 3 without a bump: nothing else changed shape, and an older plugin answers "Unknown request".
 export const FIGMA_ORIGIN = 'https://www.figma.com';
 
 // The hidden tags on a frame: setSharedPluginData('simpleaso', 'slot', JSON array of SlotTag), at most one per app,
@@ -29,6 +30,11 @@ export interface GenSection { locale: string; slots: number[] }
 export interface ScaffoldInfo { pageId: string; name: string; appIds: string[]; baseLocale: string; slots: GenSlot[]; locales: string[] }
 export const PAGE_KEY = 'page';
 export const SECTION_KEY = 'section';
+
+// Make sizes: a scaled copy of each selected frame at another store size, made next to it on the same
+// page. Each copy carries 'madeFrom' = "<source id>|<appId>|<type>|<group>" so running it again skips it.
+export interface SizeTarget { appId: string; store: 'play' | 'asc'; type: string; group: string; device: string; label: string; width: number; height: number; numbered: boolean }
+export const MADE_FROM_KEY = 'madeFrom';
 
 export interface FrameInfo { id: string; name: string; w: number; h: number; x: number; y: number; tags?: SlotTag[] }
 
@@ -56,6 +62,11 @@ export interface Requests {
   // Copies the base language's frame contents into the same frame (app, slot, position) of every other language.
   // A frame that already has content is only replaced with overwrite. dryRun counts without changing anything.
   copyToAll: { req: { appIds: string[]; baseLocale: string; overwrite: boolean; dryRun: boolean }; res: { copied: number; replaced: number; kept: number; noBase: number } };
+  // For each source frame (in this order) and each target: a new frame at the target size, below the sources in the
+  // same parent, one row per target, with the source scaled to fit and centred. With a locale, each copy is named
+  // <platform>/<device>/<locale>[/<nn>] and tagged (nn = the source's place in `sources`). Existing copies are
+  // skipped. The new frames are selected. Streams 'progress'.
+  makeSizes: { req: { sources: string[]; targets: SizeTarget[]; locale: string | null }; res: { made: number; skipped: number; nodeIds: string[] } };
 }
 export type RequestType = keyof Requests;
 

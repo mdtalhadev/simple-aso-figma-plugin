@@ -7,6 +7,7 @@ import {
   PROTOCOL_VERSION, TAG_KEY, TAG_NAMESPACE,
   type FrameInfo, type PluginEvent, type Reply, type Requests, type RequestType, type SlotTag,
 } from './protocol.ts';
+import { createMakeSizes } from './makeSizes.ts';
 import { createScaffold } from './scaffold.ts';
 import { parseTag, readTags, writeTags } from './tags.ts';
 
@@ -67,7 +68,9 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     return n;
   }
 
-  const scaffold = createScaffold(figma, (requestId, done, total, label) => send({ v: PROTOCOL_VERSION, event: 'progress', requestId, done, total, label }));
+  const onProgress = (requestId: number, done: number, total: number, label?: string) => send({ v: PROTOCOL_VERSION, event: 'progress', requestId, done, total, label });
+  const scaffold = createScaffold(figma, onProgress);
+  const makeSizes = createMakeSizes(figma, onProgress);
 
   const handlers: Handlers = {
     async hello() {
@@ -145,6 +148,7 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     generate: (req, requestId) => scaffold.generate(req, requestId),
     addLanguages: (req, requestId) => scaffold.addLanguages(req, requestId),
     copyToAll: (req) => scaffold.copyToAll(req),
+    makeSizes: (req, requestId) => makeSizes(req, requestId),
   };
 
   // The selected frames. A selected section or group stands for the frames inside it (not frames nested inside
