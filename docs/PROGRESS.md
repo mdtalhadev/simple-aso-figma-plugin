@@ -42,7 +42,7 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-05 | Order can be changed by dragging, or with ‹ › buttons for keyboard users | The spec only says dragging |
 | 2026-12-05 | ~~"Remember these" doesn't tag a frame that went to both stores~~ Replaced in step 9: a frame keeps **one tag per app** (protocol 3, a JSON array) | Sync can then re-send a frame to both stores |
 | 2026-12-05 | Generate makes frames at the store's **exact pixel size**, not at 1/3 or 1/2 for a 3x or 2x export | A 360×640 frame is also a valid Play size at 1x, so Quick send and Sync would upload it small |
-| 2026-12-05 | One Simple ASO page per set of apps. Generate refuses a second page; you delete the page to start over | The page is found by shared plugin data, whatever it's called |
+| 2026-12-05 | One AppCrest page per set of apps. Generate refuses a second page; you delete the page to start over | The page is found by shared plugin data, whatever it's called |
 | 2026-12-05 | iPad isn't ticked by default | The API doesn't say whether the app supports iPad |
 | 2026-12-05 | Copy to all languages runs a dry run first, then offers "Replace all", "Only fill the empty ones" or Cancel | The spec says to ask before overwriting |
 | 2026-12-05 | Protocol version 2 | New requests: `scaffold`, `generate`, `addLanguages`, `copyToAll` |
@@ -53,6 +53,7 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-07 | Generate no longer switches to the new page; an "Open the page" button (`openScaffold`, also added to protocol 3) does | The jump looked like the file had been cleared |
 | 2026-12-07 | `makeSizes` was added to protocol 3 without a bump | An older plugin answers "Unknown request" instead of refusing every message |
 | 2026-12-04 | Add a `POST /plugin/pair/describe` route (not in the spec) | The approve page shows the plugin's label and expiry before the person clicks Approve |
+| 2026-12-07 | Product renamed from Simple ASO to AppCrest: plugin name, UI text, page names and docs | Kept on purpose: the plugin `id` (`simple-aso-dev`, or the id Figma assigned), the tag namespace `simpleaso` (renaming it would orphan every tagged frame), the package and repository names. Pages made before the rename keep their old name; they are found by shared plugin data, so they still work |
 
 ## Step 1 details (for reference)
 

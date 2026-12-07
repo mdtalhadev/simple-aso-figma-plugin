@@ -1,4 +1,4 @@
-# Simple ASO Figma plugin — spec
+# AppCrest Figma plugin — spec
 
 Dec 3, 2026 · @Mhammad Talha
 
@@ -6,7 +6,7 @@ Dec 3, 2026 · @Mhammad Talha
 
 ## Goal
 
-A Figma plugin that puts store screenshots designed in Figma into a Simple ASO app as **drafts**, for every language, in one action. The plugin and the web app are connected: users pick their team, app and languages inside the plugin. It works on Figma's free plan because it exports locally (`exportAsync`) and never calls Figma's rate-limited REST API.
+A Figma plugin that puts store screenshots designed in Figma into a AppCrest app as **drafts**, for every language, in one action. The plugin and the web app are connected: users pick their team, app and languages inside the plugin. It works on Figma's free plan because it exports locally (`exportAsync`) and never calls Figma's rate-limited REST API.
 
 **Non-goals**
 
@@ -16,12 +16,12 @@ A Figma plugin that puts store screenshots designed in Figma into a Simple ASO a
 
 ## User flows
 
-The plugin has a Connect step and three tabs: **Generate**, **Quick send** and **Sync**. Every import ends as drafts in Simple ASO, and the user pushes from the web app.
+The plugin has a Connect step and three tabs: **Generate**, **Quick send** and **Sync**. Every import ends as drafts in AppCrest, and the user pushes from the web app.
 
 **Connect (once per Figma account)**
 
-1. The user opens the plugin and clicks Connect. The plugin shows a short code and opens Simple ASO in the browser.
-2. On Simple ASO (signed in), the user sees the same code, picks the team and clicks Approve.
+1. The user opens the plugin and clicks Connect. The plugin shows a short code and opens AppCrest in the browser.
+2. On AppCrest (signed in), the user sees the same code, picks the team and clicks Approve.
 3. The plugin receives an upload-only plugin token and keeps it in `figma.clientStorage`. The user can revoke it from Settings in the web app.
 
 **Pick app and languages (every session)**
@@ -33,7 +33,7 @@ The plugin has a Connect step and three tabs: **Generate**, **Quick send** and *
 
 1. The user picks slots. Required slots are pre-ticked, optional ones are off, and the slot list comes from Apple's live reference data and Google's rules (see Store rules).
 2. The user sets a count per slot (default 5) and a base language (default the app's primary language).
-3. Generate creates one page named `Simple ASO · <app name>`. It has one section per language, and inside each section one row per slot of correctly sized, correctly named, tagged frames.
+3. Generate creates one page named `AppCrest · <app name>`. It has one section per language, and inside each section one row per slot of correctly sized, correctly named, tagged frames.
 4. **Copy to all languages** clones the base language's frame contents into the same frames of every other language. It asks before it overwrites a frame that already has content.
 5. **Add missing languages** creates sections only for languages added to the app since the last Generate.
 
@@ -92,7 +92,7 @@ Generate and "Remember these" write `setSharedPluginData('simpleaso', 'slot', �
 | --- | --- |
 | Size fits no slot of the chosen store | Red, left out |
 | More frames than the slot allows (10 Apple, 8 Play) | Red on the extras |
-| Locale not in the app | Red, with an "add language in Simple ASO" hint |
+| Locale not in the app | Red, with an "add language in AppCrest" hint |
 | Android screenshot not 9:16 (e.g. sent from an iPhone frame) | Yellow: uploads, but may miss Play's large-format promotions |
 | Duplicate position in one slot | Red on both |
 

@@ -1,5 +1,5 @@
 // Generate, Add missing languages and Copy to all languages (plugin spec step 8).
-// One page per set of apps, named by the web page (e.g. "Simple ASO · Acme"). It holds one section per language,
+// One page per set of apps, named by the web page (e.g. "AppCrest · Acme"). It holds one section per language,
 // and in each section one row per slot of tagged frames at the slot's exact pixel size. The page and the sections
 // carry shared plugin data so they can be found again whatever their names become.
 
@@ -154,7 +154,7 @@ export function createScaffold(figma: PluginAPI, progress: (requestId: number, d
 
     async openScaffold(req: { appIds: string[] }) {
       const found = Array.isArray(req?.appIds) ? findPage(req.appIds) : null;
-      if (!found) throw new ScaffoldError('There is no Simple ASO page for this app yet. Use Generate first.');
+      if (!found) throw new ScaffoldError('There is no AppCrest page for this app yet. Use Generate first.');
       await found.page.loadAsync();
       await figma.setCurrentPageAsync(found.page);
       figma.viewport.scrollAndZoomIntoView(sectionsOf(found.page).slice(0, 1));
@@ -163,7 +163,7 @@ export function createScaffold(figma: PluginAPI, progress: (requestId: number, d
 
     async addLanguages(req: { appIds: string[]; sections: GenSection[] }, requestId: number) {
       const found = Array.isArray(req?.appIds) ? findPage(req.appIds) : null;
-      if (!found) throw new ScaffoldError('There is no Simple ASO page for this app yet. Use Generate first.');
+      if (!found) throw new ScaffoldError('There is no AppCrest page for this app yet. Use Generate first.');
       await found.page.loadAsync();
       const have = new Set(sectionsOf(found.page).map(localeOf));
       const sections = checkSections(req.sections, found.stored.slots.length).filter((s) => !have.has(s.locale));
@@ -173,7 +173,7 @@ export function createScaffold(figma: PluginAPI, progress: (requestId: number, d
 
     async copyToAll(req: { appIds: string[]; baseLocale: string; overwrite: boolean; dryRun: boolean }) {
       const found = Array.isArray(req?.appIds) ? findPage(req.appIds) : null;
-      if (!found) throw new ScaffoldError('There is no Simple ASO page for this app yet. Use Generate first.');
+      if (!found) throw new ScaffoldError('There is no AppCrest page for this app yet. Use Generate first.');
       await found.page.loadAsync();
       const sections = sectionsOf(found.page);
       const base = sections.find((s) => localeOf(s) === req.baseLocale);
