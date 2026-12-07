@@ -20,6 +20,7 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 8 | both | Generate, Copy to all languages, Add missing languages | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-generate` (from `feat/plugin-quick-send`); plugin branch `feat/step8-generate` (from `feat/step7-quick-send`). Not pushed |
 | 9 | both | Sync with skip-unchanged | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-sync` (from `feat/plugin-generate`); plugin branch `feat/step9-sync` (from `feat/step8-generate`). Not pushed |
 | 10 | plugin | Community listing, review submission | ⏳ Next | |
+| UX | both | "Send as" slot picker in Quick send; Make sizes from selection | ✅ Built 2026-12-07, not yet tried in Figma | backend PR 92 (branch `claude/project-thread-2wnprq`); plugin branch `claude/project-thread-2wnprq` (`src/makeSizes.ts`), local commit |
 
 ## Decisions (these override the spec)
 
@@ -47,6 +48,9 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-05 | Protocol version 2 | New requests: `scaffold`, `generate`, `addLanguages`, `copyToAll` |
 | 2026-12-05 | Sync works on demand (a "Check for changes" button) and only for the ticked languages. Every changed slot is ticked, and you can untick some before uploading | Exporting and hashing a large file takes time, so it shouldn't run on every open |
 | 2026-12-05 | A slot counts as unchanged only when the hashes match **in order** | A reordered slot is a different listing |
+| 2026-12-07 | Make sizes puts copies **below the source on the same page** and never switches page | The owner chose it. Today's Generate jumps to a new page, which looked like the file was cleared |
+| 2026-12-07 | Quick send's "Send as" pick beats tag, name and size; "Remember these" is on by default | Play phone and tablet accept the same sizes, so only a pick (or a hand-written name) can make a tablet screenshot |
+| 2026-12-07 | `makeSizes` was added to protocol 3 without a bump | An older plugin answers "Unknown request" instead of refusing every message |
 | 2026-12-04 | Add a `POST /plugin/pair/describe` route (not in the spec) | The approve page shows the plugin's label and expiry before the person clicks Approve |
 
 ## Step 1 details (for reference)
