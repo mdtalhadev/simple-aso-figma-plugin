@@ -50,6 +50,7 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 2026-12-05 | A slot counts as unchanged only when the hashes match **in order** | A reordered slot is a different listing |
 | 2026-12-07 | Make sizes puts copies **below the source on the same page** and never switches page | The owner chose it. Today's Generate jumps to a new page, which looked like the file was cleared |
 | 2026-12-07 | Quick send's "Send as" pick beats tag, name and size; "Remember these" is on by default | Play phone and tablet accept the same sizes, so only a pick (or a hand-written name) can make a tablet screenshot |
+| 2026-12-07 | Generate no longer switches to the new page; an "Open the page" button (`openScaffold`, also added to protocol 3) does | The jump looked like the file had been cleared |
 | 2026-12-07 | `makeSizes` was added to protocol 3 without a bump | An older plugin answers "Unknown request" instead of refusing every message |
 | 2026-12-04 | Add a `POST /plugin/pair/describe` route (not in the spec) | The approve page shows the plugin's label and expiry before the person clicks Approve |
 

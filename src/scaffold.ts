@@ -148,9 +148,17 @@ export function createScaffold(figma: PluginAPI, progress: (requestId: number, d
       // The base language first, so it sits at the top.
       const ordered = [...sections.filter((s) => s.locale === req.baseLocale), ...sections.filter((s) => s.locale !== req.baseLocale)];
       const { frames } = await addSections(page, slots, ordered, requestId);
-      await figma.setCurrentPageAsync(page);
-      figma.viewport.scrollAndZoomIntoView(sectionsOf(page).slice(0, 1));
+      // No page switch: jumping away made it look as if the person's file had been cleared. openScaffold goes there.
       return { page: info(page, stored), frames };
+    },
+
+    async openScaffold(req: { appIds: string[] }) {
+      const found = Array.isArray(req?.appIds) ? findPage(req.appIds) : null;
+      if (!found) throw new ScaffoldError('There is no Simple ASO page for this app yet. Use Generate first.');
+      await found.page.loadAsync();
+      await figma.setCurrentPageAsync(found.page);
+      figma.viewport.scrollAndZoomIntoView(sectionsOf(found.page).slice(0, 1));
+      return {};
     },
 
     async addLanguages(req: { appIds: string[]; sections: GenSection[] }, requestId: number) {

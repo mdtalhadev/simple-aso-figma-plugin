@@ -10,7 +10,7 @@
 // The page learns the pluginId from its own URL: the sandbox opens <web app>/figma-plugin?pid=<figma.pluginId>.
 
 export const PROTOCOL_VERSION = 3; // 2: scaffold, generate, addLanguages, copyToAll (step 8). 3: a frame has `tags`, one per app (step 9)
-// makeSizes was added to 3 without a bump: nothing else changed shape, and an older plugin answers "Unknown request".
+// makeSizes and openScaffold were added to 3 without a bump: nothing else changed shape, and an older plugin answers "Unknown request".
 export const FIGMA_ORIGIN = 'https://www.figma.com';
 
 // The hidden tags on a frame: setSharedPluginData('simpleaso', 'slot', JSON array of SlotTag), at most one per app,
@@ -55,8 +55,11 @@ export interface Requests {
   findTagged: { req: { appIds: string[] }; res: { frames: FrameInfo[] } };
   // The Simple ASO page for exactly these apps, if there is one.
   scaffold: { req: { appIds: string[] }; res: { page: ScaffoldInfo | null } };
-  // Creates the page with one section per language (refused if the page exists). Streams 'progress'.
+  // Creates the page with one section per language (refused if the page exists), without switching to it. Streams 'progress'.
   generate: { req: { pageName: string; appIds: string[]; baseLocale: string; slots: GenSlot[]; sections: GenSection[] }; res: { page: ScaffoldInfo; frames: number } };
+  // Switches Figma to the Simple ASO page for exactly these apps and zooms to its first section. Generate itself
+  // stays on the current page, so the person decides when to go there.
+  openScaffold: { req: { appIds: string[] }; res: Record<string, never> };
   // Adds sections for languages the page doesn't have yet, with the page's own slots. Streams 'progress'.
   addLanguages: { req: { appIds: string[]; sections: GenSection[] }; res: { page: ScaffoldInfo; added: string[]; frames: number } };
   // Copies the base language's frame contents into the same frame (app, slot, position) of every other language.
