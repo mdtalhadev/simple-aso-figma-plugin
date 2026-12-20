@@ -1,6 +1,6 @@
 # Releasing the plugin to Figma Community (step 10)
 
-Everything here except the build is done by the owner in the Figma desktop app, signed in to the account that will publish. Requirements are from Figma's help article "Publish plugins to the Figma Community" (read 20 Dec 2026).
+Everything here except the build is done by the owner in the Figma desktop app, signed in to the account that will publish: the BugBittle account (BugBittle Private Limited, bugbittle.com), decided 20 Dec 2026. Create the development plugin from that same account, so the plugin and its id belong to it. Requirements are from Figma's help article "Publish plugins to the Figma Community" (read 20 Dec 2026).
 
 ## 1. Before you start
 
@@ -55,4 +55,4 @@ Description:
 ## 6. Submit
 
 - [ ] Data security form (optional): Figma reviews the answers, which can take up to two weeks.
-- [ ] Publish as yourself or a team, and submit. The plugin shows "In review" until Figma approves it. Review time varies.
+- [ ] Publish as the BugBittle team rather than a personal profile, so the listing shows the company, and submit. The plugin shows "In review" until Figma approves it. Review time varies.
