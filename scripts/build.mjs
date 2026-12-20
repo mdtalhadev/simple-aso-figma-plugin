@@ -3,7 +3,7 @@
 //   npm run watch        the same, rebuilding on change
 //   npm run build:prod   release: release/manifest.json + release/dist/code.js, for publishing
 // Settings (environment):
-//   WEB_ORIGIN   the web app, which hosts /figma-plugin   (dev default http://localhost:3000; required for --prod)
+//   WEB_ORIGIN   the web app, which hosts /figma-plugin   (dev default http://localhost:3000; release default https://appcrest.bugbittle.com)
 //   API_ORIGIN   the api Edge Function's origin           (dev default http://localhost:8080; required for --prod,
 //                e.g. https://<project-ref>.supabase.co)
 //   PLUGIN_ID    the id Figma assigned to the plugin       (dev default simple-aso-dev; required for --prod)
@@ -21,7 +21,9 @@ const origin = (k, v) => {
   return v;
 };
 
-const WEB_ORIGIN = origin('WEB_ORIGIN', env('WEB_ORIGIN', 'http://localhost:3000'));
+// The live web app (confirmed 20 Dec 2026). A release build uses it unless WEB_ORIGIN is set.
+const LIVE_WEB = 'https://appcrest.bugbittle.com';
+const WEB_ORIGIN = origin('WEB_ORIGIN', process.env.WEB_ORIGIN || (prod ? LIVE_WEB : 'http://localhost:3000'));
 const API_ORIGIN = origin('API_ORIGIN', env('API_ORIGIN', 'http://localhost:8080'));
 const PLUGIN_ID = env('PLUGIN_ID', 'simple-aso-dev');
 const outDir = prod ? 'release' : '.';

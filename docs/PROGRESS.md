@@ -2,7 +2,7 @@
 
 The current state of the Figma plugin build. Update it at the end of every step. "Backend" means the repo `../uploading_to google_asc`.
 
-**Next action:** the owner tries steps 6 to 9 in the Figma desktop app (see "Step 9 details"). Then step 10 (plugin repo): the Community listing and review submission. Step 10 needs the production web app domain (`WEB_ORIGIN`), a real plugin id from Figma (`PLUGIN_ID`), the listing text and screenshots, and 2FA on the publisher account.
+**Next action:** follow `docs/RELEASE.md`: the owner tries the tools in the Figma desktop app, creates the plugin in Figma to get `PLUGIN_ID`, runs `npm run build:prod` with it and the API origin, adds the icon and thumbnail, and submits for review. The live web app is `https://appcrest.bugbittle.com` (confirmed 20 Dec 2026).
 
 **Supabase needs two migrations from branch `feat/plugin-auth`:** `20261204000000_plugin_tokens.sql` and `20261205000000_staged_images.sql`. The second needs Postgres 15 or later.
 
@@ -19,7 +19,7 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 7 | both | Quick send end to end | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-quick-send` (from `feat/plugin-auth`), commit `7a0d79f`; plugin branch `feat/step7-quick-send` (from `feat/step6-plugin`). Not pushed |
 | 8 | both | Generate, Copy to all languages, Add missing languages | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-generate` (from `feat/plugin-quick-send`); plugin branch `feat/step8-generate` (from `feat/step7-quick-send`). Not pushed |
 | 9 | both | Sync with skip-unchanged | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-sync` (from `feat/plugin-generate`); plugin branch `feat/step9-sync` (from `feat/step8-generate`). Not pushed |
-| 10 | plugin | Community listing, review submission | ⏳ Next | |
+| 10 | plugin | Community listing, review submission | ⏳ Ready for the owner (20 Dec 2026) | `docs/RELEASE.md`: checklist, release build command, listing text. Release builds default to `https://appcrest.bugbittle.com`. Left: try it in Figma, get `PLUGIN_ID`, images, submit |
 | UX | both | "Send as" slot picker in Quick send; Make sizes from selection | ✅ Built 2026-12-07, not yet tried in Figma | backend PR 92 (branch `claude/project-thread-2wnprq`); plugin branch `claude/project-thread-2wnprq` (`src/makeSizes.ts`), local commit |
 
 ## Decisions (these override the spec)
@@ -173,7 +173,6 @@ The current state of the Figma plugin build. Update it at the end of every step.
 ## Open questions
 
 - The App Store universal (hero) asset's placement type name: `ios/universal` names match it by the word `UNIVERSAL`.
-- What is the production web app domain? `build:prod` needs it as `WEB_ORIGIN`.
 - Does `allowedDomains: ["none"]` with `devAllowedDomains` let the dev plugin window navigate to localhost? The docs don't say whether navigation counts as network access. If the window stays blank, add the localhost origins to `allowedDomains` in the dev manifest. Figma then requires `reasoning`, which is already set.
 
 - With "both stores" and one picked language, how does one language map to Apple and Play codes (`zh-Hans` vs `zh-CN`)? It could be answered by `/plugin/context`.
