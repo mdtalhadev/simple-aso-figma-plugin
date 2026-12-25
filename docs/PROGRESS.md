@@ -20,6 +20,7 @@ The current state of the Figma plugin build. Update it at the end of every step.
 | 8 | both | Generate, Copy to all languages, Add missing languages | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-generate` (from `feat/plugin-quick-send`); plugin branch `feat/step8-generate` (from `feat/step7-quick-send`). Not pushed |
 | 9 | both | Sync with skip-unchanged | ✅ Built 2026-12-05, not yet tried in Figma | backend branch `feat/plugin-sync` (from `feat/plugin-generate`); plugin branch `feat/step9-sync` (from `feat/step8-generate`). Not pushed |
 | 10 | plugin | Community listing, review submission | ⏳ Next | |
+| Design | both | The final design of 25 Dec 2026: the window is 560 × 560, Send works from the selection, and the page can list the open page's frames and select them (`pageFrames`, `select`) | ✅ Built 2026-12-26, not yet tried in Figma | both repos: branch `feat/new-design`. The screens are in the web repo (`src/app/(plugin)`, `src/components/figma`) |
 | UX | both | "Send as" slot picker in Quick send; Make sizes from selection | ✅ Built 2026-12-07, not yet tried in Figma | backend PR 92 (branch `claude/project-thread-2wnprq`); plugin branch `claude/project-thread-2wnprq` (`src/makeSizes.ts`), local commit |
 
 ## Decisions (these override the spec)

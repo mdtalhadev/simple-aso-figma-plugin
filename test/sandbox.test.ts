@@ -23,12 +23,17 @@ let nodes: Map<string, ReturnType<typeof fakeNode>>;
 let opened: string[];
 let sizes: number[][];
 let selection: ReturnType<typeof fakeNode>[];
+let shown = 0;
 let box: ReturnType<typeof createSandbox>;
 
 beforeEach(() => {
   sent = []; storage = new Map(); opened = []; sizes = [];
   nodes = new Map([['1:1', fakeNode('1:1', 'FRAME', 10, 20)], ['1:2', fakeNode('1:2', 'COMPONENT')], ['1:3', fakeNode('1:3', 'TEXT')]]);
   selection = [nodes.get('1:1')!, nodes.get('1:3')!];
+  shown = 0;
+  const page = { type: 'PAGE', parent: null, children: [...nodes.values(), { type: 'SECTION', children: [fakeNode('2:1')] }], get selection() { return selection; }, set selection(l) { selection = l; } };
+  for (const n of nodes.values()) Object.assign(n, { parent: page });
+  nodes.set('8:8', Object.assign(fakeNode('8:8'), { parent: { type: 'PAGE', parent: null } })); // on another page
   const figma = {
     fileKey: undefined, editorType: 'figma',
     ui: { postMessage: (m: unknown, o?: { origin?: string }) => sent.push({ m, origin: o?.origin }), resize: (w: number, h: number) => sizes.push([w, h]) },
@@ -36,7 +41,7 @@ beforeEach(() => {
       getAsync: async (k: string) => storage.get(k), setAsync: async (k: string, v: unknown) => { storage.set(k, v); }, deleteAsync: async (k: string) => { storage.delete(k); },
     },
     getNodeByIdAsync: async (id: string) => nodes.get(id) ?? null,
-    currentPage: { get selection() { return selection; } },
+    currentPage: page, viewport: { scrollAndZoomIntoView: (l: unknown[]) => { shown = l.length; } },
     openExternal: (u: string) => opened.push(u),
     loadAllPagesAsync: async () => {},
     root: { findAllWithCriteria: () => [...nodes.values()].filter((n) => n.type !== 'TEXT' && n.getSharedPluginData(TAG_NAMESPACE, TAG_KEY)) },
@@ -79,6 +84,20 @@ describe('sandbox', () => {
     assert.deepEqual((await call('token.get')).res, { token: TOKEN });
     await call('token.clear');
     assert.deepEqual((await call('token.get')).res, { token: null });
+  });
+
+  it('lists the frames of the open page, also those inside a section', async () => {
+    const r = await call('pageFrames');
+    assert.deepEqual(r.res.frames.map((f: any) => f.id), ['1:1', '1:2', '2:1']);
+  });
+
+  it('selects frames of the open page and shows them, and refuses anything else', async () => {
+    assert.deepEqual((await call('select', { nodeIds: ['1:2', '8:8'] })).res, { count: 1 });
+    assert.deepEqual(selection.map((n) => n.id), ['1:2']); assert.equal(shown, 1);
+    assert.equal((await call('select', { nodeIds: ['1:3'] })).ok, false, 'a text is not a frame');
+    assert.equal((await call('select', { nodeIds: [] })).ok, false);
+    assert.equal((await call('select', { nodeIds: 'x' })).ok, false);
+    assert.deepEqual(selection.map((n) => n.id), ['1:2'], 'a refused request changes nothing');
   });
 
   it('opens only pages of the web app', async () => {
