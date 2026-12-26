@@ -10,7 +10,7 @@
 // The page learns the pluginId from its own URL: the sandbox opens <web app>/figma-plugin?pid=<figma.pluginId>.
 
 export const PROTOCOL_VERSION = 3; // 2: scaffold, generate, addLanguages, copyToAll (step 8). 3: a frame has `tags`, one per app (step 9)
-// makeSizes and openScaffold were added to 3 without a bump: nothing else changed shape, and an older plugin answers "Unknown request".
+// makeSizes, openScaffold, pageFrames and select were added to 3 without a bump: nothing else changed shape, and an older plugin answers "Unknown request".
 export const FIGMA_ORIGIN = 'https://www.figma.com';
 
 // The hidden tags on a frame: setSharedPluginData('simpleaso', 'slot', JSON array of SlotTag), at most one per app,
@@ -47,6 +47,11 @@ export interface Requests {
   openExternal: { req: { url: string }; res: Record<string, never> };
   resize: { req: { width: number; height: number }; res: Record<string, never> };
   getSelection: { req: Record<string, never>; res: { frames: FrameInfo[] } };
+  // Every frame on the open page that could be a picture for a store (the same frames a selection can hold), so the
+  // page can say how many fit and offer to select them.
+  pageFrames: { req: Record<string, never>; res: { frames: FrameInfo[] } };
+  // Selects these frames on the open page, as if the person had clicked them, and shows them.
+  select: { req: { nodeIds: string[] }; res: { count: number } };
   // Streams one 'exported' event per node, then resolves with how many were sent.
   export: { req: { nodes: { id: string; scale: number }[] }; res: { count: number } };
   // Sets the frame's tag for tag.appId (its tags for other apps stay). null removes all of the frame's tags.

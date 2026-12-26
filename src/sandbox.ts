@@ -14,7 +14,7 @@ import { parseTag, readTags, writeTags } from './tags.ts';
 export { parseTag, readTags, writeTags };
 
 export const PRODUCT_NAME = 'AppCrest';
-export const UI_SIZE = { width: 360, height: 600 };
+export const UI_SIZE = { width: 560, height: 560 }; // the page asks for the size the person last chose right after it opens
 export const TOKEN_KEY = 'token'; // figma.clientStorage key
 export const MAX_EXPORT = 500; // nodes per export request
 export const MAX_SCALE = 4;
@@ -102,6 +102,19 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     async getSelection() {
       return { frames: selection() };
     },
+    async pageFrames() {
+      return { frames: framesIn(figma.currentPage.children) };
+    },
+    async select(req) {
+      const ids: unknown = req?.nodeIds;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_EXPORT) throw new PluginError('Nothing to select.');
+      const found: FrameLike[] = [];
+      for (const id of ids) found.push(await frame(id));
+      const here = found.filter((n) => onThisPage(n)); // a selection holds nodes of the open page only
+      figma.currentPage.selection = here;
+      if (here.length) figma.viewport.scrollAndZoomIntoView(here);
+      return { count: here.length };
+    },
     async export(req, requestId) {
       const list: unknown = req?.nodes;
       if (!Array.isArray(list) || list.length === 0) throw new PluginError('Nothing to export.');
@@ -152,16 +165,22 @@ export function createSandbox(figma: PluginAPI, webOrigin: string) {
     makeSizes: (req, requestId) => makeSizes(req, requestId),
   };
 
+  function onThisPage(n: BaseNode): boolean {
+    for (let p: BaseNode | null = n; p; p = p.parent) if (p === figma.currentPage) return true;
+    return false;
+  }
+
   // The selected frames. A selected section or group stands for the frames inside it (not frames nested inside
   // frames: those are part of their parent's picture). At most MAX_EXPORT, in no particular order.
-  function selection(): FrameInfo[] {
+  const selection = (): FrameInfo[] => framesIn(figma.currentPage.selection);
+  function framesIn(list: readonly SceneNode[]): FrameInfo[] {
     const found = new Map<string, FrameLike>();
     const walk = (n: SceneNode) => {
       if (found.size >= MAX_EXPORT) return;
       if (isFrameLike(n)) found.set(n.id, n);
       else if (n.type === 'SECTION' || n.type === 'GROUP') n.children.forEach(walk);
     };
-    figma.currentPage.selection.forEach(walk);
+    list.forEach(walk);
     return [...found.values()].map(frameInfo);
   }
 
